@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Montador de Combos — Ciclo de 6 Pokémon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Estilização da barra de rolagem e detalhes visuais sutis */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    @keyframes pulseFlow {
+      0%, 100% { stroke-dashoffset: 24; }
+      50% { stroke-dashoffset: 0; }
+    }
+    .animated-edge {
+      stroke-dasharray: 6 6;
+      animation: pulseFlow 2s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-800 border border-slate-700 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+      <span id="toast-icon" class="text-lg">✅</span>
+      <span id="toast-msg" class="text-sm font-medium">Ação concluída!</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-xl font-bold">
+          🔄
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            Montador de Combos
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Ciclo de 6</span>
+          </h1>
+          <p class="text-xs text-slate-400">Otimizador combinatório de detonação de marcas por tipagem de skill</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+        <button onclick="openRulesModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+          <span>📖</span> Regras & Matriz
+        </button>
+        <button onclick="loadPreset('valid')" class="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition">
+          Exemplo Válido
+        </button>
+        <button onclick="loadPreset('partial')" class="px-3 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-xs font-medium text-sky-300 transition">
+          Exemplo Incompleto
+        </button>
+        <button onclick="clearAllSlots()" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-300 transition">
+          Limpar Tudo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Coluna Esquerda: Entrada dos 6 Pokémon + Tabela Rápida -->
+    <section class="lg:col-span-5 flex flex-col gap-6">
+      
+      <!-- Card de Configuração da Equipe -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <span>⚡</span> Composição da Equipe (6 Slots)
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Informe o nome (opcional) e a tipagem da skill equipada.</p>
+          </div>
+          <span id="filled-counter" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+            0/6 preenchidos
+          </span>
+        </div>
+
+        <!-- Lista dos 6 Slots -->
+        <div id="slots-container" class="space-y-3">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <!-- Opções de Busca -->
+        <div class="mt-5 pt-4 border-t border-slate-800/80 space-y-3">
+          <label class="flex items-center justify-between cursor-pointer group p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="pr-3">
+              <span class="text-xs font-semibold text-slate-200 block">Permitir sugestões com tipo Normal (⚪)</span>
+              <span class="text-[11px] text-slate-400 block">Normal funciona como coringa bidirecional com os outros 17 tipos.</span>
+            </div>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="allow-normal-toggle" checked onchange="runAnalysis()" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </div>
+          </label>
+
+          <button onclick="runAnalysis(true)" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition active:scale-[0.99] flex items-center justify-center gap-2">
+            <span>🔍</span> Analisar e Montar Ciclos
+          </button>
+        </div>
+      </div>
+
+      <!-- Consulta Rápida de Compatibilidade -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>🧭</span> Consulta Rápida de Tipagem
+          </h3>
+          <span class="text-[11px] text-slate-400">Clique em um tipo</span>
+        </div>
+
+        <div id="quick-type-grid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 gap-1.5 mb-4">
+          <!-- Botões dos 18 tipos via JS -->
+        </div>
+
+        <div id="quick-type-detail" class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-2.5">
+          <!-- Detalhes do tipo selecionado via JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Coluna Direita: Resultados, Diagrama Circular e Validação -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- Banner de Status da Análise -->
+      <div id="status-banner" class="rounded-2xl p-5 border transition-all duration-300 bg-slate-900/90 border-slate-800">
+        <!-- Preenchido via JS -->
+      </div>
+
+      <!-- Seletor de Soluções Encontradas (quando há mais de 1 opção) -->
+      <div id="solutions-selector-box" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>✨</span> Soluções Encontradas (<span id="solutions-count">0</span>)
+            </h3>
+            <p id="solutions-subtitle" class="text-xs text-slate-400">Selecione uma combinação abaixo para inspecionar o ciclo.</p>
+          </div>
+          <div id="normal-filter-pills" class="flex items-center gap-1.5 text-xs">
+            <!-- Filtros dinâmicos: Todas / Sem Normal / Com Normal -->
+          </div>
+        </div>
+        <div id="solutions-list" class="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1">
+          <!-- Lista de soluções via JS -->
+        </div>
+      </div>
+
+      <!-- Visualização Principal do Ciclo Selecionado -->
+      <div id="cycle-visualizer-card" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-5">
+        
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span>🎯</span> Diagrama do Ciclo Fechado
+            </h3>
+            <p class="text-xs text-slate-400">Cada seta indica a detonação da marca anterior pela próxima skill.</p>
+          </div>
+          <button onclick="copyCycleText()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition flex items-center gap-2 self-start sm:self-auto">
+            <span>📋</span> Copiar Ciclo em Texto
+          </button>
+        </div>
+
+        <!-- Fluxo Linear Resumido -->
+        <div id="linear-flow-box" class="p-4 rounded-xl bg-slate-950 border border-slate-800/90 overflow-x-auto">
+          <!-- Ex: 💧 Água → ⚡ Elétrico → ... → 🔄 Água -->
+        </div>
+
+        <!-- Diagrama Hexagonal SVG Interativo -->
+        <div class="relative w-full flex items-center justify-center bg-slate-950/60 border border-slate-800/80 rounded-2xl p-2 sm:p-4 overflow-hidden">
+          <svg id="cycle-svg" viewBox="0 0 640 440" class="w-full max-w-[600px] h-auto select-none">
+            <defs>
+              <marker id="arrow-valid" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-modified" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-filled" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrow-invalid" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" fill="#f43f5e" />
+              </marker>
+            </defs>
+            <g id="svg-edges"></g>
+            <g id="svg-nodes"></g>
+          </svg>
+        </div>
+
+        <!-- Validação Individual das 6 Transições -->
+        <div>
+          <h4 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+            <span>🛡️</span> Validação Individual das 6 Transições
+          </h4>
+          <div id="transitions-list" class="space-y-2">
+            <!-- 6 passos detalhados via JS -->
+          </div>
+        </div>
+
+        <!-- Notas Práticas e Avisos -->
+        <div class="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-slate-300 space-y-1.5">
+          <p class="font-semibold text-amber-300 flex items-center gap-1.5">
+            <span>⚠️</span> Observações importantes para execução em batalha:
+          </p>
+          <ul class="list-disc list-inside text-slate-400 space-y-1 ml-1">
+            <li>A tipagem considerada no ciclo é a da <strong class="text-slate-200">skill equipada</strong>, não necessariamente a tipagem nativa do Pokémon.</li>
+            <li>Caso o sistema sugira alterar a tipagem de um slot preenchido, <strong class="text-slate-200">confirme no jogo</strong> se aquele Pokémon realmente pode equipar uma skill do tipo sugerido.</li>
+            <li>Na prática, a manutenção contínua do loop depende da ordem de ativação, aplicação efetiva das marcas e sincronia dos <strong class="text-slate-200">cooldowns</strong>.</li>
+          </ul>
+        </div>
+
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Modal Completo da Tabela de Compatibilidade -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-white">Tabela Oficial de Compatibilidade de Marcas</h3>
+          <p class="text-xs text-slate-400">A seta (→) indica quais tipagens conseguem detonar a marca deixada pelo tipo anterior.</p>
+        </div>
+        <button onclick="closeRulesModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="full-matrix-grid">
+        <!-- Preenchido via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Seletor de Tipagem para um Slot -->
+  <div id="type-picker-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white" id="picker-title">Selecionar Tipo da Skill</h3>
+          <p class="text-xs text-slate-400">Escolha a tipagem da skill equipada ou deixe vazio para sugestão automática.</p>
+        </div>
+        <button onclick="closeTypePicker()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div id="picker-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <!-- Botões dos tipos via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFINIÇÃO DOS 18 TIPOS E MATRIZ EXATA DE COMPATIBILIDADE
+    // =========================================================================
+    const TYPES = {
+      Fogo:      { name: 'Fogo',      emoji: '🔥', bg: 'bg-orange-500/20', text: 'text-orange-300', border: 'border-orange-500/40', hex: '#f97316' },
+      Agua:      { name: 'Água',      emoji: '💧', bg: 'bg-sky-500/20',    text: 'text-sky-300',    border: 'border-sky-500/40',    hex: '#0ea5e9' },
+      Planta:    { name: 'Planta',    emoji: '🌿', bg: 'bg-emerald-500/20',text: 'text-emerald-300',border: 'border-emerald-500/40',hex: '#10b981' },
+      Eletrico:  { name: 'Elétrico',  emoji: '⚡', bg: 'bg-yellow-500/20', text: 'text-yellow-300', border: 'border-yellow-500/40', hex: '#eab308' },
+      Gelo:      { name: 'Gelo',      emoji: '❄️', bg: 'bg-cyan-400/20',   text: 'text-cyan-200',   border: 'border-cyan-400/40',   hex: '#22d3ee' },
+      Lutador:   { name: 'Lutador',   emoji: '👊', bg: 'bg-red-600/20',    text: 'text-red-300',    border: 'border-red-500/40',    hex: '#ef4444' },
+      Veneno:    { name: 'Veneno',    emoji: '☠️', bg: 'bg-purple-500/20', text: 'text-purple-300', border: 'border-purple-500/40', hex: '#a855f7' },
+      Terra:     { name: 'Terra',     emoji: '🌍', bg: 'bg-amber-700/25',  text: 'text-amber-300',  border: 'border-amber-600/40',  hex: '#d97706' },
+      Voador:    { name: 'Voador',    emoji: '🕊️', bg: 'bg-indigo-400/20', text: 'text-indigo-200', border: 'border-indigo-400/40', hex: '#818cf8' },
+      Psiquico:  { name: 'Psíquico',  emoji: '🔮', bg: 'bg-pink-500/20',   text: 'text-pink-300',   border: 'border-pink-500/40',   hex: '#ec4899' },
+      Inseto:    { name: 'Inseto',    emoji: '🐛', bg: 'bg-lime-500/20',   text: 'text-lime-300',   border: 'border-lime-500/40',   hex: '#84cc16' },
+      Pedra:     { name: 'Pedra',     emoji: '🪨', bg: 'bg-stone-500/25',  text: 'text-stone-300',  border: 'border-stone-500/40',  hex: '#a8a29e' },
+      Fantasma:  { name: 'Fantasma',  emoji: '👻', bg: 'bg-violet-600/20', text: 'text-violet-300', border: 'border-violet-500/40', hex: '#8b5cf6' },
+      Dragao:    { name: 'Dragão',    emoji: '🐉', bg: 'bg-blue-600/20',   text: 'text-blue-300',   border: 'border-blue-500/40',   hex: '#3b82f6' },
+      Sombrio:   { name: 'Sombrio',   emoji: '🌑', bg: 'bg-zinc-700/40',   text: 'text-zinc-300',   border: 'border-zinc-500/40',   hex: '#71717a' },
+      Aco:       { name: 'Aço',       emoji: '⚙️', bg: 'bg-slate-400/20',  text: 'text-slate-200',  border: 'border-slate-400/40',  hex: '#94a3b8' },
+      Fada:      { name: 'Fada',      emoji: '✨', bg: 'bg-rose-400/20',   text: 'text-rose-200',   border: 'border-rose-400/40',   hex: '#fb7185' },
+      Normal:    { name: 'Normal',    emoji: '⚪', bg: 'bg-neutral-500/20',text: 'text-neutral-200',border: 'border-neutral-400/40',hex: '#e5e5e5' },
+    };
+
+    const ALL_TYPE_KEYS = Object.keys(TYPES);
+    const NON_NORMAL_KEYS = ALL_TYPE_KEYS.filter(k => k !== 'Normal');
+
+    // Matriz: DETONATION_MAP[marcaAplicada] = [lista de tipos que detonam essa marca]
+    const DETONATION_MAP = {
+      Fogo:     ['Voador', 'Terra', 'Agua'],
+      Agua:     ['Eletrico', 'Gelo', 'Planta'],
+      Planta:   ['Fogo', 'Inseto', 'Veneno'],
+      Eletrico: ['Agua', 'Psiquico', 'Aco'],
+      Gelo:     ['Pedra', 'Lutador', 'Fogo'],
+      Lutador:  ['Psiquico', 'Sombrio', 'Fantasma'],
+      Veneno:   ['Fogo', 'Voador', 'Inseto'],
+      Terra:    ['Agua', 'Pedra', 'Planta'],
+      Voador:   ['Gelo', 'Terra', 'Dragao'],
+      Psiquico: ['Fantasma', 'Sombrio', 'Aco'],
+      Inseto:   ['Voador', 'Sombrio', 'Fantasma'],
+      Pedra:    ['Lutador', 'Aco', 'Psiquico'],
+      Fantasma: ['Fada', 'Veneno', 'Dragao'],
+      Dragao:   ['Eletrico', 'Pedra', 'Fada'],
+      Sombrio:  ['Fada', 'Lutador', 'Veneno'],
+      Aco:      ['Eletrico', 'Terra', 'Inseto'],
+      Fada:     ['Gelo', 'Planta', 'Dragao'],
+      Normal:   [...NON_NORMAL_KEYS], // Normal -> Todos os outros 17 tipos
+    };
+
+    // Regra especial do tipo Normal: todos os outros tipos também podem ter suas marcas detonadas pelo Normal
+    NON_NORMAL_KEYS.forEach(typeKey => {
+      if (!DETONATION_MAP[typeKey].includes('Normal')) {
+        DETONATION_MAP[typeKey].push('Normal');
+      }
+    });
+
+    // Verifica se `detonatorType` consegue detonar a marca deixada por `markType`
+    function canDetonate(markType, detonatorType) {
+      if (!markType || !detonatorType) return false;
+      return DETONATION_MAP[markType]?.includes(detonatorType) || false;
+    }
+
+    // =========================================================================
+    // 2. ESTADO DO APLICATIVO
+    // =========================================================================
+    let slots = [
+      { id: 1, name: '', type: null },
+      { id: 2, name: '', type: null },
+      { id: 3, name: '', type: null },
+      { id: 4, name: '', type: null },
+      { id: 5, name: '', type: null },
+      { id: 6, name: '', type: null },
+    ];
+
+    let activePickerSlotIndex = null;
+    let quickInspectType = 'Fogo';
+
+    let analysisState = {
+      statusType: 'empty', // 'exact', 'filled', 'modified', 'raw_invalid'
+      changesRequired: 0,
+      allSolutions: [],
+      filteredSolutions: [],
+      selectedSolutionIndex: 0,
+      normalSubFilter: 'all', // 'all' | 'no-normal' | 'with-normal'
+    };
+
+    // =========================================================================
+    // 3. MOTOR COMBINATÓRIO DE ANÁLISE E BUSCA DE CICLOS
+    // =========================================================================
+
+    // Gera todas as permutações de um array [0, 1, 2, 3, 4, 5] (720 permutações)
+    function getPermutations(arr) {
+      const result = [];
+      function backtrack(current, remaining) {
+        if (remaining.length === 0) {
+          result.push(current);
+          return;
+        }
+        for (let i = 0; i < remaining.length; i++) {
+          const next = current.concat(remaining[i]);
+          const rem = remaining.slice(0, i).concat(remaining.slice(i + 1));
+          backtrack(next, rem);
+        }
+      }
+      backtrack([], arr);
+      return result;
+    }
+
+    const ALL_PERMS_6 = getPermutations([0, 1, 2, 3, 4, 5]);
+
+    // Normaliza a rotação de um ciclo de 6 itens para evitar duplicatas giradas (ex: A->B->C->D->E->F vs B->C->D->E->F->A)
+    // Fixa o item cujo slotId original é o menor na posição 0
+    function normalizeCycleRotation(cycleItems) {
+      let minIdx = 0;
+      for (let i = 1; i < 6; i++) {
+        if (cycleItems[i].slotId < cycleItems[minIdx].slotId) {
+          minIdx = i;
+        }
+      }
+      return cycleItems.slice(minIdx).concat(cycleItems.slice(0, minIdx));
+    }
+
+    // Gera assinatura única de um ciclo normalizado para deduplicação
+    function getCycleSignature(cycleItems) {
+      return cycleItems.map(item => `${item.slotId}:${item.assignedType}`).join('|');
+    }
+
+    // Busca ciclos fechados dado um array de 6 slots e um custo máximo de alterações em slots já preenchidos
+    function findCyclesWithMaxEdits(inputSlots, maxEditsAllowed, allowNormal) {
+      const candidateTypes = allowNormal ? ALL_TYPE_KEYS : NON_NORMAL_KEYS;
+      const foundMap = new Map();
+
+      // Para acelerar drasticamente:
+      // Para cada permutação de ordem dos 6 slots, fazemos um DFS/Backtracking escolhendo os tipos
+      // respeitando que:
+      // - Se o slot já tem `type` definido, manter `type` custa 0 edições; trocar custa 1 edição.
+      // - Se o slot está vazio (`type === null`), escolher qualquer tipo permitido custa 0 edições.
+      // - Cada transição i -> i+1 deve ser válida segundo `canDetonate`.
+      // - Ao chegar no índice 5, `canDetonate(type[5], type[0])` também deve ser verdadeiro!
+
+      for (let p = 0; p < ALL_PERMS_6.length; p++) {
+        const perm = ALL_PERMS_6[p];
+        const orderedSlots = perm.map(idx => inputSlots[idx]);
+
+        // Otimização: se um slot é fixo (tem tipo) e editsRemaining === 0, só há 1 opção para ele
+        function dfs(depth, editsUsed, chosenTypes) {
+          if (depth === 6) {
+            // Verifica fechamento 6 -> 1
+            if (canDetonate(chosenTypes[5], chosenTypes[0])) {
+              const cycleItems = orderedSlots.map((slot, idx) => {
+                const assignedType = chosenTypes[idx];
+                let changeKind = 'kept'; // 'kept' | 'filled' | 'modified'
+                if (slot.type === null) {
+                  changeKind = 'filled';
+                } else if (slot.type !== assignedType) {
+                  changeKind = 'modified';
+                }
+                return {
+                  slotId: slot.id,
+                  name: slot.name.trim() || `Pokémon ${slot.id}`,
+                  originalType: slot.type,
+                  assignedType,
+                  changeKind,
+                };
+              });
+
+              const normalized = normalizeCycleRotation(cycleItems);
+              const sig = getCycleSignature(normalized);
+              if (!foundMap.has(sig)) {
+                const usesNormal = normalized.some(it => it.assignedType === 'Normal');
+                foundMap.set(sig, {
+                  items: normalized,
+                  editsUsed,
+                  usesNormal,
+                });
+              }
+            }
+            return;
+          }
+
+          // Limita explosão combinatória se houver muitos slots vazios (ex: 5 ou 6 vazios)
+          if (foundMap.size >= 120) return;
+
+          const currentSlot = orderedSlots[depth];
+          const prevType = depth > 0 ? chosenTypes[depth - 1] : null;
+
+          // Determina quais tipos testar neste passo
+          let typesToTry = [];
+          if (currentSlot.type !== null) {
+            // Primeiro tenta manter o tipo original (custo 0)
+            // Nota: se allowNormal for false, mas o usuário já colocou Normal manualmente, permitimos manter o que ele já tem!
+            typesToTry.push({ type: currentSlot.type, cost: 0 });
+
+            // Se ainda tem orçamento de edições, tenta trocar por outros tipos
+            if (editsUsed < maxEditsAllowed) {
+              for (const t of candidateTypes) {
+                if (t !== currentSlot.type) {
+                  typesToTry.push({ type: t, cost: 1 });
+                }
+              }
+            }
+          } else {
+            // Slot vazio: testa tipos candidatos sem custo de alteração
+            for (const t of candidateTypes) {
+              typesToTry.push({ type: t, cost: 0 });
+            }
+          }
+
+          for (let i = 0; i < typesToTry.length; i++) {
+            const { type, cost } = typesToTry[i];
+            if (depth > 0 && !canDetonate(prevType, type)) {
+              continue; // Poda imediata se não detona a marca anterior
+            }
+            // Se estamos no último elemento (depth === 5), também já podemos podar se não fechar com o primeiro!
+            if (depth === 5 && !canDetonate(type, chosenTypes[0])) {
+              continue;
+            }
+            chosenTypes.push(type);
+            dfs(depth + 1, editsUsed + cost, chosenTypes);
+            chosenTypes.pop();
+          }
+        }
+
+        dfs(0, 0, []);
+        if (foundMap.size >= 120) break;
+      }
+
+      return Array.from(foundMap.values());
+    }
+
+    function runAnalysis(showFeedback = false) {
+      const allowNormal = document.getElementById('allow-normal-toggle').checked;
+      const filledCount = slots.filter(s => s.type !== null).length;
+      const emptyCount = 6 - filledCount;
+
+      // Caso 0: Nenhum slot preenchido ainda — mostra um ciclo de exemplo ou orientação inicial
+      if (filledCount === 0) {
+        const defaultDemo = [
+          { slotId: 1, name: 'Pokémon 1', originalType: null, assignedType: 'Agua',     changeKind: 'filled' },
+          { slotId: 2, name: 'Pokémon 2', originalType: null, assignedType: 'Eletrico', changeKind: 'filled' },
+          { slotId: 3, name: 'Pokémon 3', originalType: null, assignedType: 'Aco',      changeKind: 'filled' },
+          { slotId: 4, name: 'Pokémon 4', originalType: null, assignedType: 'Terra',    changeKind: 'filled' },
+          { slotId: 5, name: 'Pokémon 5', originalType: null, assignedType: 'Pedra',    changeKind: 'filled' },
+          { slotId: 6, name: 'Pokémon 6', originalType: null, assignedType: 'Psiquico', changeKind: 'filled' },
+        ];
+        // Ajuste para fechar Psíquico -> Fantasma -> Fada -> Planta -> Fogo -> Água
+        const validDemo = [
+          { slotId: 1, name: 'Pokémon 1', originalType: null, assignedType: 'Agua',     changeKind: 'filled' },
+          { slotId: 2, name: 'Pokémon 2', originalType: null, assignedType: 'Eletrico', changeKind: 'filled' },
+          { slotId: 3, name: 'Pokémon 3', originalType: null, assignedType: 'Aco',      changeKind: 'filled' },
+          { slotId: 4, name: 'Pokémon 4', originalType: null, assignedType: 'Terra',    changeKind: 'filled' },
+          { slotId: 5, name: 'Pokémon 5', originalType: null, assignedType: 'Planta',   changeKind: 'filled' },
+          { slotId: 6, name: 'Pokémon 6', originalType: null, assignedType: 'Fogo',     changeKind: 'filled' },
+        ];
+        analysisState = {
+          statusType: 'idle',
+          changesRequired: 0,
+          allSolutions: [{ items: validDemo, editsUsed: 0, usesNormal: false }],
+          filteredSolutions: [{ items: validDemo, editsUsed: 0, usesNormal: false }],
+          selectedSolutionIndex: 0,
+          normalSubFilter: 'all',
+        };
+        renderResults();
+        if (showFeedback) showToast('Preencha pelo menos 1 tipagem ou use um exemplo!', 'ℹ️');
+        return;
+      }
+
+      // Busca incremental pelo menor número de alterações (k = 0, 1, 2, 3...)
+      let foundSolutions = [];
+      let minEdits = 0;
+
+      for (let k = 0; k <= filledCount; k++) {
+        // Sempre buscamos com allowNormal=true internamente para podermos informar se existe opção SEM Normal vs COM Normal,
+        // mas respeitamos a preferência do usuário no filtro/busca.
+        const sols = findCyclesWithMaxEdits(slots, k, allowNormal);
+        if (sols.length > 0) {
+          foundSolutions = sols;
+          minEdits = k;
+          break;
+        }
+      }
+
+      // Ordena soluções: prioriza as que NÃO usam Normal primeiro, depois mantém ordem mais próxima dos slots 1..6
+      foundSolutions.sort((a, b) => {
+        if (a.usesNormal !== b.usesNormal) {
+          return a.usesNormal ? 1 : -1;
+        }
+        return 0;
+      });
+
+      let statusType = 'exact';
+      if (minEdits === 0 && emptyCount === 0) {
+        statusType = 'exact';
+      } else if (minEdits === 0 && emptyCount > 0) {
+        statusType = 'filled';
+      } else {
+        statusType = 'modified';
+      }
+
+      analysisState = {
+        statusType,
+        changesRequired: minEdits,
+        allSolutions: foundSolutions,
+        filteredSolutions: foundSolutions,
+        selectedSolutionIndex: 0,
+        normalSubFilter: 'all',
+      };
+
+      renderResults();
+
+      if (showFeedback) {
+        if (statusType === 'exact') {
+          showToast('Ciclo fechado válido encontrado com suas skills atuais!', '🎉');
+        } else if (statusType === 'filled') {
+          showToast(`${foundSolutions.length} combinação(ões) encontrada(s) para os espaços vazios!`, '✨');
+        } else {
+          showToast(`Ciclo fechado encontrado com mínimo de ${minEdits} alteração(ões).`, '🔧');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDERIZAÇÃO DA INTERFACE (SLOTS, CONSULTA E RESULTADOS)
+    // =========================================================================
+
+    function renderSlots() {
+      const container = document.getElementById('slots-container');
+      const filledCount = slots.filter(s => s.type !== null).length;
+      document.getElementById('filled-counter').textContent = `${filledCount}/6 preenchidos`;
+
+      container.innerHTML = slots.map((slot, index) => {
+        const t = slot.type ? TYPES[slot.type] : null;
+        return `
+          <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition">
+            <div class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold font-mono text-slate-300 shrink-0">
+              ${slot.id}
+            </div>
+            
+            <input 
+              type="text" 
+              value="${escapeHtml(slot.name)}" 
+              placeholder="Nome do Pokémon ${slot.id}..." 
+              oninput="updateSlotName(${index}, this.value)"
+              class="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none px-1.5 py-1 rounded-lg focus:bg-slate-900"
+            />
+
+            <button 
+              onclick="openTypePicker(${index})"
+              class="px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition ${
+                t 
+                  ? `${t.bg} ${t.text} ${t.border} hover:brightness-110` 
+                  : 'bg-slate-800/80 text-slate-400 border-slate-700 border-dashed hover:text-slate-200 hover:border-slate-500'
+              }"
+            >
+              <span>${t ? t.emoji : '➕'}</span>
+              <span>${t ? t.name : 'Tipo da Skill'}</span>
+            </button>
+
+            ${(slot.name || slot.type) ? `
+              <button 
+                onclick="clearSingleSlot(${index})" 
+                title="Limpar slot"
+                class="w-7 h-7 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 flex items-center justify-center text-xs transition shrink-0"
+              >
+                ✕
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderQuickTypeLookup() {
+      const grid = document.getElementById('quick-type-grid');
+      grid.innerHTML = ALL_TYPE_KEYS.map(key => {
+        const t = TYPES[key];
+        const isSelected = quickInspectType === key;
+        return `
+          <button 
+            onclick="selectQuickType('${key}')"
+            class="px-2 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition truncate ${
+              isSelected 
+                ? `${t.bg} ${t.text} ${t.border} ring-2 ring-indigo-500/50` 
+                : 'bg-slate-950/60 text-slate-300 border-slate-800 hover:bg-slate-800'
+            }"
+          >
+            <span>${t.emoji}</span>
+            <span class="truncate">${t.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const activeT = TYPES[quickInspectType];
+      const detonatedBy = DETONATION_MAP[quickInspectType];
+      const detonatesMarksOf = ALL_TYPE_KEYS.filter(k => DETONATION_MAP[k].includes(quickInspectType));
+
+      const detailBox = document.getElementById('quick-type-detail');
+      detailBox.innerHTML = `
+        <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
+          <span class="text-base">${activeT.emoji}</span>
+          <span class="font-bold text-white text-sm">${activeT.name}</span>
+          ${quickInspectType === 'Normal' ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Coringa Bidirecional</span>' : ''}
+        </div>
+        <div>
+          <span class="text-slate-400 block mb-1">A marca de <strong class="text-slate-200">${activeT.name}</strong> é detonada por:</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${quickInspectType === 'Normal' 
+              ? '<span class="px-2 py-1 rounded-md bg-slate-800 text-slate-200 border border-slate-700">✨ Todos os outros 17 tipos</span>'
+              : detonatedBy.map(k => {
+                  const dt = TYPES[k];
+                  return `<span class="px-2 py-0.5 rounded-md border ${dt.bg} ${dt.text} ${dt.border} inline-flex items-center gap-1">${dt.emoji} ${dt.name}</span>`;
+                }).join('')
+            }
+          </div>
+        </div>
+        <div>
+          <span class="text-slate-400 block mb-1"><strong class="text-slate-200">${activeT.name}</strong> consegue detonar marcas de:</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${quickInspectType === 'Normal' 
+              ? '<span class="px-2 py-1 rounded-md bg-slate-800 text-slate-200 border border-slate-700">✨ Todos os outros 17 tipos</span>'
+              : detonatesMarksOf.map(k => {
+                  const dt = TYPES[k];
+                  return `<span class="px-2 py-0.5 rounded-md border ${dt.bg} ${dt.text} ${dt.border} inline-flex items-center gap-1">${dt.emoji} ${dt.name}</span>`;
+                }).join('')
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function applySolutionSubFilter(filter) {
+      analysisState.normalSubFilter = filter;
+      if (filter === 'all') {
+        analysisState.filteredSolutions = analysisState.allSolutions;
+      } else if (filter === 'no-normal') {
+        analysisState.filteredSolutions = analysisState.allSolutions.filter(s => !s.usesNormal);
+      } else if (filter === 'with-normal') {
+        analysisState.filteredSolutions = analysisState.allSolutions.filter(s => s.usesNormal);
+      }
+      analysisState.selectedSolutionIndex = 0;
+      renderResults();
+    }
+
+    function selectSolution(idx) {
+      analysisState.selectedSolutionIndex = idx;
+      renderResults();
+    }
+
+    function renderResults() {
+      const { statusType, changesRequired, allSolutions, filteredSolutions, selectedSolutionIndex, normalSubFilter } = analysisState;
+      const banner = document.getElementById('status-banner');
+      const selectorBox = document.getElementById('solutions-selector-box');
+
+      const noNormalCount = allSolutions.filter(s => !s.usesNormal).length;
+      const withNormalCount = allSolutions.filter(s => s.usesNormal).length;
+
+      // 1. Renderiza Banner de Status
+      if (statusType === 'idle') {
+        banner.className = 'rounded-2xl p-5 border bg-slate-900/90 border-slate-800';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xl shrink-0">💡</div>
+            <div>
+              <h2 class="text-base font-bold text-white">Pronto para Analisar sua Composição</h2>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Adicione as tipagens das skills dos seus Pokémon nos 6 slots ao lado. Você pode deixar espaços em branco para que o sistema descubra quais tipos completam o ciclo fechado! Abaixo está um exemplo visual ativo.
+              </p>
+            </div>
+          </div>
+        `;
+      } else if (allSolutions.length === 0) {
+        banner.className = 'rounded-2xl p-5 border bg-rose-950/30 border-rose-500/40';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-xl shrink-0">❌</div>
+            <div>
+              <h2 class="text-base font-bold text-rose-200">Nenhuma combinação encontrada com as restrições atuais</h2>
+              <p class="text-xs text-rose-300/80 mt-1">
+                Tente ativar a opção "Permitir sugestões com tipo Normal (coringa)" ou revise os slots preenchidos.
+              </p>
+            </div>
+          </div>
+        `;
+        selectorBox.classList.add('hidden');
+        return;
+      } else if (statusType === 'exact') {
+        banner.className = 'rounded-2xl p-5 border bg-emerald-950/30 border-emerald-500/40 shadow-lg shadow-emerald-950/20';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl shrink-0">✅</div>
+            <div>
+              <h2 class="text-base font-bold text-emerald-300">Ciclo Fechado Válido Encontrado! (0 alterações)</h2>
+              <p class="text-xs text-emerald-200/80 mt-1">
+                Seus 6 Pokémon conseguem formar um loop completo e contínuo mantendo exatamente as skills atuais! Encontramos <strong>${allSolutions.length}</strong> ordenação(ões) válida(s).
+              </p>
+            </div>
+          </div>
+        `;
+      } else if (statusType === 'filled') {
+        banner.className = 'rounded-2xl p-5 border bg-sky-950/30 border-sky-500/40 shadow-lg shadow-sky-950/20';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-xl shrink-0">🧩</div>
+            <div>
+              <h2 class="text-base font-bold text-sky-300">Ciclo Fechado Montado Preenchendo Espaços Vazios!</h2>
+              <p class="text-xs text-sky-200/80 mt-1">
+                Todos os seus Pokémon já preenchidos foram mantidos intactos. Encontramos <strong>${allSolutions.length}</strong> opção(ões) para completar os slots vazios (${noNormalCount} sem Normal, ${withNormalCount} com Normal).
+              </p>
+            </div>
+          </div>
+        `;
+      } else if (statusType === 'modified') {
+        banner.className = 'rounded-2xl p-5 border bg-amber-950/30 border-amber-500/40 shadow-lg shadow-amber-950/20';
+        banner.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl shrink-0">🔧</div>
+            <div>
+              <h2 class="text-base font-bold text-amber-300">Não fecha com as skills atuais — Mínimo de ${changesRequired} alteração(ões)</h2>
+              <p class="text-xs text-amber-200/80 mt-1">
+                Priorizamos manter o máximo possível dos seus Pokémon e skills atuais. Encontramos <strong>${allSolutions.length}</strong> solução(ões) com apenas <strong>${changesRequired}</strong> troca(s) de tipagem (${noNormalCount} sem Normal, ${withNormalCount} com Normal).
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Renderiza Seletor de Soluções (se houver soluções reais)
+      if (statusType !== 'idle' && allSolutions.length > 0) {
+        selectorBox.classList.remove('hidden');
+        document.getElementById('solutions-count').textContent = filteredSolutions.length;
+
+        const pillsContainer = document.getElementById('normal-filter-pills');
+        pillsContainer.innerHTML = `
+          <button onclick="applySolutionSubFilter('all')" class="px-2.5 py-1 rounded-lg border transition ${normalSubFilter === 'all' ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+            Todas (${allSolutions.length})
+          </button>
+          ${noNormalCount > 0 ? `
+            <button onclick="applySolutionSubFilter('no-normal')" class="px-2.5 py-1 rounded-lg border transition ${normalSubFilter === 'no-normal' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+              Sem Normal (${noNormalCount})
+            </button>
+          ` : ''}
+          ${withNormalCount > 0 ? `
+            <button onclick="applySolutionSubFilter('with-normal')" class="px-2.5 py-1 rounded-lg border transition ${normalSubFilter === 'with-normal' ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+              Com Normal (${withNormalCount})
+            </button>
+          ` : ''}
+        `;
+
+        const listEl = document.getElementById('solutions-list');
+        if (filteredSolutions.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-slate-400 p-3 text-center">Nenhuma solução neste filtro específico.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = filteredSolutions.map((sol, idx) => {
+          const isSelected = idx === selectedSolutionIndex;
+          const chainText = sol.items.map(it => `${TYPES[it.assignedType].emoji} ${it.name}`).join(' → ');
+          return `
+            <button 
+              onclick="selectSolution(${idx})"
+              class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-3 ${
+                isSelected 
+                  ? 'bg-indigo-600/20 border-indigo-500 text-white shadow-sm' 
+                  : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+              }"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">#${idx + 1}</span>
+                <span class="text-xs font-medium truncate">${chainText}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!sol.usesNormal 
+                  ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">Sem Normal</span>' 
+                  : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">Usa Normal</span>'
+                }
+              </div>
+            </button>
+          `;
+        }).join('');
+      } else {
+        selectorBox.classList.add('hidden');
+      }
+
+      // 3. Renderiza a Solução Selecionada (Fluxo Linear + SVG Hexagonal + Validação das 6 Transições)
+      const currentSol = filteredSolutions[selectedSolutionIndex] || allSolutions[0];
+      if (!currentSol) return;
+
+      renderLinearFlow(currentSol);
+      renderHexagonSVG(currentSol);
+      renderTransitionsValidation(currentSol);
+    }
+
+    function renderLinearFlow(solution) {
+      const box = document.getElementById('linear-flow-box');
+      const items = solution.items;
+      const first = items[0];
+      const firstType = TYPES[first.assignedType];
+
+      const stepsHtml = items.map(it => {
+        const t = TYPES[it.assignedType];
+        const badgeRing = it.changeKind === 'modified' 
+          ? 'ring-2 ring-amber-400/70' 
+          : it.changeKind === 'filled' 
+            ? 'ring-2 ring-sky-400/70' 
+            : '';
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${t.bg} ${t.text} ${t.border} ${badgeRing} text-xs font-semibold whitespace-nowrap">
+            <span>${t.emoji}</span>
+            <span>${escapeHtml(it.name)}</span>
+            <span class="opacity-75 font-normal">(${t.name})</span>
+          </span>
+          <span class="text-slate-500 font-bold">→</span>
+        `;
+      }).join('');
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          ${stepsHtml}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${firstType.bg} ${firstType.text} ${firstType.border} text-xs font-semibold whitespace-nowrap">
+            <span>🔄</span>
+            <span>${escapeHtml(first.name)}</span>
+            <span class="opacity-75 font-normal">(${firstType.name})</span>
+          </span>
+        </div>
+      `;
+    }
+
+    function renderHexagonSVG(solution) {
+      const edgesGroup = document.getElementById('svg-edges');
+      const nodesGroup = document.getElementById('svg-nodes');
+      edgesGroup.innerHTML = '';
+      nodesGroup.innerHTML = '';
+
+      const cx = 320;
+      const cy = 220;
+      const rx = 215;
+      const ry = 152;
+
+      // Posições dos 6 vértices começando no topo (-90 graus) no sentido horário
+      const coords = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (-Math.PI / 2) + (i * (2 * Math.PI / 6));
+        coords.push({
+          x: cx + rx * Math.cos(angle),
+          y: cy + ry * Math.sin(angle),
+        });
+      }
+
+      // Desenha anel guia central sutil
+      edgesGroup.innerHTML += `
+        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="4 4" />
+        <text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="1.5">CICLO FECHADO</text>
+        <text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="#475569" font-size="10">6 Detonações Contínuas</text>
+      `;
+
+      // Desenha as 6 arestas direcionais
+      for (let i = 0; i < 6; i++) {
+        const nextIdx = (i + 1) % 6;
+        const p1 = coords[i];
+        const p2 = coords[nextIdx];
+
+        const currItem = solution.items[i];
+        const nextItem = solution.items[nextIdx];
+        const valid = canDetonate(currItem.assignedType, nextItem.assignedType);
+
+        // Encurta a linha para não entrar por baixo dos cards dos nós
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        const ux = dx / dist;
+        const uy = dy / dist;
+
+        const startX = p1.x + ux * 58;
+        const startY = p1.y + uy * 36;
+        const endX = p2.x - ux * 62;
+        const endY = p2.y - uy * 38;
+
+        let strokeColor = '#10b981';
+        let marker = 'url(#arrow-valid)';
+        if (!valid) {
+          strokeColor = '#f43f5e';
+          marker = 'url(#arrow-invalid)';
+        } else if (nextItem.changeKind === 'modified') {
+          strokeColor = '#f59e0b';
+          marker = 'url(#arrow-modified)';
+        } else if (nextItem.changeKind === 'filled') {
+          strokeColor = '#38bdf8';
+          marker = 'url(#arrow-filled)';
+        }
+
+        edgesGroup.innerHTML += `
+          <line 
+            x1="${startX}" y1="${startY}" 
+            x2="${endX}" y2="${endY}" 
+            stroke="${strokeColor}" 
+            stroke-width="2.5" 
+            marker-end="${marker}"
+            class="animated-edge"
+          />
+        `;
+
+        // Badge no meio da seta indicando ordem (1->2, ..., 6->1 🔄)
+        const midX = (startX + endX) / 2;
+        const midY = (startY + endY) / 2;
+        const label = i === 5 ? '6→1 🔄' : `${i + 1}→${i + 2}`;
+
+        edgesGroup.innerHTML += `
+          <rect x="${midX - 22}" y="${midY - 10}" width="44" height="20" rx="6" fill="#0f172a" stroke="${strokeColor}" stroke-width="1" />
+          <text x="${midX}" y="${midY + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">${label}</text>
+        `;
+      }
+
+      // Desenha os 6 nós (Pokémon)
+      for (let i = 0; i < 6; i++) {
+        const item = solution.items[i];
+        const t = TYPES[item.assignedType];
+        const { x, y } = coords[i];
+
+        let borderStroke = t.hex;
+        let badgeTag = '';
+        if (item.changeKind === 'modified') {
+          borderStroke = '#f59e0b';
+          badgeTag = 'ALTERADO';
+        } else if (item.changeKind === 'filled') {
+          borderStroke = '#38bdf8';
+          badgeTag = 'SUGERIDO';
+        }
+
+        const displayName = item.name.length > 14 ? item.name.slice(0, 13) + '…' : item.name;
+
+        nodesGroup.innerHTML += `
+          <g transform="translate(${x - 68}, ${y - 32})">
+            <rect width="136" height="64" rx="14" fill="#0f172a" stroke="${borderStroke}" stroke-width="2" />
+            <circle cx="16" cy="18" r="10" fill="#1e293b" />
+            <text x="16" y="21.5" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">${i + 1}</text>
+            <text x="32" y="22" fill="#f8fafc" font-size="12" font-weight="700">${escapeHtml(displayName)}</text>
+            <text x="14" y="46" fill="${t.hex}" font-size="12" font-weight="700">${t.emoji} ${t.name}</text>
+            ${badgeTag ? `
+              <rect x="64" y="-9" width="62" height="16" rx="5" fill="${borderStroke}" />
+              <text x="95" y="2" text-anchor="middle" fill="#090d16" font-size="8.5" font-weight="800">${badgeTag}</text>
+            ` : ''}
+          </g>
+        `;
+      }
+    }
+
+    function renderTransitionsValidation(solution) {
+      const container = document.getElementById('transitions-list');
+      const items = solution.items;
+
+      container.innerHTML = items.map((curr, idx) => {
+        const nextIdx = (idx + 1) % 6;
+        const next = items[nextIdx];
+        const currT = TYPES[curr.assignedType];
+        const nextT = TYPES[next.assignedType];
+        const isValid = canDetonate(curr.assignedType, next.assignedType);
+        const isClosing = idx === 5;
+
+        let statusBadge = '';
+        if (!isValid) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold">❌ Incompatível</span>`;
+        } else if (next.changeKind === 'modified') {
+          const origT = TYPES[next.originalType];
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">🔧 Skill alterada (${origT.name} → ${nextT.name})</span>`;
+        } else if (next.changeKind === 'filled') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">✨ Slot vazio preenchido</span>`;
+        } else {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">✅ Detonação válida</span>`;
+        }
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-slate-500 font-bold">${isClosing ? '6→1' : `${idx + 1}→${idx + 2}`}</span>
+              <span class="font-semibold text-slate-200">${escapeHtml(curr.name)}</span>
+              <span class="px-2 py-0.5 rounded border ${currT.bg} ${currT.text} ${currT.border}">${currT.emoji} ${currT.name}</span>
+              <span class="text-slate-500">marca detonada por</span>
+              <span class="font-semibold text-slate-200">${escapeHtml(next.name)}</span>
+              <span class="px-2 py-0.5 rounded border ${nextT.bg} ${nextT.text} ${nextT.border}">${nextT.emoji} ${nextT.name}</span>
+              ${isClosing ? '<span class="text-indigo-400 font-bold" title="Reinicia o ciclo">🔄</span>' : ''}
+            </div>
+            <div class="self-start sm:self-auto shrink-0">
+              ${statusBadge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. INTERAÇÕES DE UI, MODAIS, PRESETS E CLIPBOARD
+    // =========================================================================
+
+    function updateSlotName(index, val) {
+      slots[index].name = val;
+      // Atualiza apenas a visualização mantendo foco no input
+      if (analysisState.allSolutions.length > 0) {
+        runAnalysis(false);
+      }
+    }
+
+    function clearSingleSlot(index) {
+      slots[index].name = '';
+      slots[index].type = null;
+      renderSlots();
+      runAnalysis(false);
+    }
+
+    function clearAllSlots() {
+      slots = slots.map((s, idx) => ({ id: idx + 1, name: '', type: null }));
+      renderSlots();
+      runAnalysis(false);
+      showToast('Todos os 6 slots foram limpos.', '🧹');
+    }
+
+    function loadPreset(mode) {
+      if (mode === 'valid') {
+        // Exemplo clássico fora de ordem para demonstrar o motor encontrando a permutação certa!
+        slots = [
+          { id: 1, name: 'Charizard',  type: 'Fogo' },
+          { id: 2, name: 'Jolteon',    type: 'Eletrico' },
+          { id: 3, name: 'Garchomp',   type: 'Terra' },
+          { id: 4, name: 'Suicune',    type: 'Agua' },
+          { id: 5, name: 'Venusaur',   type: 'Planta' },
+          { id: 6, name: 'Scizor',     type: 'Aco' },
+        ];
+        renderSlots();
+        runAnalysis(true);
+      } else if (mode === 'partial') {
+        slots = [
+          { id: 1, name: 'Gengar',     type: 'Fantasma' },
+          { id: 2, name: 'Gardevoir',  type: 'Fada' },
+          { id: 3, name: 'Dragonite',  type: 'Dragao' },
+          { id: 4, name: 'Tyranitar',  type: 'Pedra' },
+          { id: 5, name: 'Slot 5',     type: null },
+          { id: 6, name: 'Slot 6',     type: null },
+        ];
+        renderSlots();
+        runAnalysis(true);
+      }
+    }
+
+    function openTypePicker(slotIndex) {
+      activePickerSlotIndex = slotIndex;
+      const slot = slots[slotIndex];
+      document.getElementById('picker-title').textContent = `Slot ${slot.id}${slot.name ? ` — ${slot.name}` : ''}: Tipo da Skill`;
+
+      const grid = document.getElementById('picker-grid');
+      const emptyBtn = `
+        <button 
+          onclick="selectTypeForSlot(null)"
+          class="col-span-2 sm:col-span-3 p-2.5 rounded-xl border border-dashed border-slate-600 bg-slate-800/60 hover:bg-slate-800 text-xs font-semibold text-slate-300 flex items-center justify-center gap-2 transition"
+        >
+          <span>❓</span> Deixar Vazio (Sugerir automaticamente)
+        </button>
+      `;
+
+      const typeBtns = ALL_TYPE_KEYS.map(key => {
+        const t = TYPES[key];
+        const isCurrent = slot.type === key;
+        return `
+          <button 
+            onclick="selectTypeForSlot('${key}')"
+            class="p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition ${t.bg} ${t.text} ${t.border} ${isCurrent ? 'ring-2 ring-white' : 'hover:brightness-110'}"
+          >
+            <span class="text-base">${t.emoji}</span>
+            <span>${t.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.innerHTML = emptyBtn + typeBtns;
+      document.getElementById('type-picker-modal').classList.remove('hidden');
+    }
+
+    function closeTypePicker() {
+      document.getElementById('type-picker-modal').classList.add('hidden');
+      activePickerSlotIndex = null;
+    }
+
+    function selectTypeForSlot(typeKey) {
+      if (activePickerSlotIndex !== null) {
+        slots[activePickerSlotIndex].type = typeKey;
+        closeTypePicker();
+        renderSlots();
+        runAnalysis(false);
+      }
+    }
+
+    function selectQuickType(typeKey) {
+      quickInspectType = typeKey;
+      renderQuickTypeLookup();
+    }
+
+    function openRulesModal() {
+      const grid = document.getElementById('full-matrix-grid');
+      grid.innerHTML = ALL_TYPE_KEYS.map(key => {
+        const t = TYPES[key];
+        const targets = DETONATION_MAP[key];
+        return `
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col gap-2">
+            <div class="flex items-center gap-2 font-bold text-sm ${t.text}">
+              <span>${t.emoji}</span>
+              <span>${t.name}</span>
+              <span class="text-slate-500 text-xs font-normal">→ detonado por:</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${key === 'Normal' 
+                ? '<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">Todos os outros 17 tipos</span>'
+                : targets.filter(k => k !== 'Normal').map(tk => {
+                    const tt = TYPES[tk];
+                    return `<span class="text-xs px-2 py-0.5 rounded border ${tt.bg} ${tt.text} ${tt.border}">${tt.emoji} ${tt.name}</span>`;
+                  }).join('') + '<span class="text-[11px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-neutral-700">+ ⚪ Normal</span>'
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('rules-modal').classList.remove('hidden');
+    }
+
+    function closeRulesModal() {
+      document.getElementById('rules-modal').classList.add('hidden');
+    }
+
+    function copyCycleText() {
+      const currentSol = analysisState.filteredSolutions[analysisState.selectedSolutionIndex] || analysisState.allSolutions[0];
+      if (!currentSol) return;
+
+      const items = currentSol.items;
+      const first = items[0];
+      const firstT = TYPES[first.assignedType];
+
+      const line = items.map(it => {
+        const t = TYPES[it.assignedType];
+        const tag = it.changeKind === 'modified' ? ' [ALTERADO]' : it.changeKind === 'filled' ? ' [SUGERIDO]' : '';
+        return `${t.emoji} ${it.name} (${t.name}${tag})`;
+      }).join(' → ') + ` → 🔄 ${first.name} (${firstT.name})`;
+
+      const details = items.map((curr, i) => {
+        const next = items[(i + 1) % 6];
+        const cT = TYPES[curr.assignedType];
+        const nT = TYPES[next.assignedType];
+        return `${i + 1}. ${cT.emoji} ${curr.name} (${cT.name}) → ${nT.emoji} ${next.name} (${nT.name}) ✅`;
+      }).join('\n');
+
+      const fullText = `🔄 *Ciclo Fechado de 6 Pokémon*\n\n${line}\n\n*Validação das Transições:*\n${details}`;
+
+      // Cópia segura compatível com iframes
+      const textarea = document.createElement('textarea');
+      textarea.value = fullText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ciclo formatado copiado para a área de transferência!', '📋');
+      } catch (err) {
+        showToast('Não foi possível copiar automaticamente.', '⚠️');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Fechar modais ao clicar fora
+    window.addEventListener('click', (e) => {
+      const rulesModal = document.getElementById('rules-modal');
+      const pickerModal = document.getElementById('type-picker-modal');
+      if (e.target === rulesModal) closeRulesModal();
+      if (e.target === pickerModal) closeTypePicker();
+    });
+
+    // Inicialização
+    window.onload = function () {
+      renderSlots();
+      renderQuickTypeLookup();
+      runAnalysis(false);
+    };
+  </script>
+</body>
+</html>
