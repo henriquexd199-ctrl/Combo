@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b14" />
+  <title>Idle Pokemoon — Tactical Combo Engine (Megas, Sprites, TMs & DPS)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-main: #070b14;
+      --bg-card: rgba(13, 20, 36, 0.92);
+      --bg-surface: #0b1120;
+      --border-main: rgba(56, 189, 248, 0.22);
+      --accent-primary: #06b6d4;
+      --accent-secondary: #6366f1;
+      --accent-glow: rgba(6, 182, 212, 0.25);
+      --text-accent: #67e8f9;
+    }
+
+    body[data-theme="cyber"] {
+      --bg-main: #070b14;
+      --bg-card: rgba(13, 20, 36, 0.92);
+      --bg-surface: #0b1120;
+      --border-main: rgba(6, 182, 212, 0.26);
+      --accent-primary: #06b6d4;
+      --accent-secondary: #6366f1;
+      --accent-glow: rgba(6, 182, 212, 0.25);
+      --text-accent: #67e8f9;
+    }
+
+    body[data-theme="esports"] {
+      --bg-main: #090806;
+      --bg-card: rgba(20, 17, 10, 0.94);
+      --bg-surface: #141109;
+      --border-main: rgba(245, 158, 11, 0.32);
+      --accent-primary: #f59e0b;
+      --accent-secondary: #eab308;
+      --accent-glow: rgba(245, 158, 11, 0.28);
+      --text-accent: #fcd34d;
+    }
+
+    body[data-theme="arcade"] {
+      --bg-main: #04120d;
+      --bg-card: rgba(7, 26, 19, 0.94);
+      --bg-surface: #061811;
+      --border-main: rgba(16, 185, 129, 0.32);
+      --accent-primary: #10b981;
+      --accent-secondary: #22c55e;
+      --accent-glow: rgba(16, 185, 129, 0.28);
+      --text-accent: #6ee7b7;
+    }
+
+    body[data-theme="boss"] {
+      --bg-main: #120609;
+      --bg-card: rgba(28, 9, 14, 0.94);
+      --bg-surface: #1a070c;
+      --border-main: rgba(244, 63, 94, 0.34);
+      --accent-primary: #f43f5e;
+      --accent-secondary: #e11d48;
+      --accent-glow: rgba(244, 63, 94, 0.3);
+      --text-accent: #fda4af;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      background-image:
+        radial-gradient(circle at 15% 10%, var(--accent-glow), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(99, 102, 241, 0.12), transparent 45%);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gamer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      border-radius: 1rem;
+    }
+
+    .gamer-surface {
+      background: var(--bg-surface);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 0.75rem;
+    }
+
+    .accent-btn {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      box-shadow: 0 6px 20px -4px var(--accent-glow);
+    }
+
+    .accent-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070b14; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    @keyframes pulseDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .animate-flow {
+      stroke-dasharray: 8 4;
+      animation: pulseDash 1.1s linear infinite;
+    }
+  </style>
+</head>
+<body data-theme="cyber" class="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 border border-slate-700 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium max-w-sm">
+    <span id="toast-icon" class="text-emerald-400 text-lg">✓</span>
+    <span id="toast-msg">Ação concluída</span>
+  </div>
+
+  <!-- Top HUD Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-5 py-3">
+    <div class="max-w-[1440px] mx-auto flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <!-- Brand & Live Rank -->
+      <div class="flex items-center justify-between xl:justify-start gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-xl accent-btn flex items-center justify-center text-white shrink-0">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2l8.66 5v10L12 22l-8.66-5V7L12 2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-display text-sm sm:text-lg font-extrabold tracking-wide text-white truncate">
+                IDLE POKEMOON // TACTICAL ENGINE
+              </h1>
+              <span id="hud-rank-badge" class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                BROKEN CHAIN
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">
+              Megas, Sprites, TMs & DPS • Ciclo 1→2→3→4→5→6→1 • 720 Permutações
+            </p>
+          </div>
+        </div>
+
+        <!-- Synergy Gauge Compact -->
+        <div class="hidden sm:flex items-center gap-2.5 bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl">
+          <div class="text-right">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Synergy / DPS</div>
+            <div id="hud-synergy-text" class="text-xs font-extrabold text-white">0% • 0 PWR</div>
+          </div>
+          <div class="w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hud-synergy-bar" class="h-full w-0 transition-all duration-300 bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Theme Switcher & Action Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <!-- 4 Gamer Themes -->
+        <div class="flex items-center gap-1 bg-slate-900/95 p-1 rounded-xl border border-slate-800">
+          <button data-theme-btn="cyber" onclick="setGamerTheme('cyber')" class="theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-cyan-500/20 text-cyan-200 border border-cyan-400/50">
+            💠 Cyber
+          </button>
+          <button data-theme-btn="esports" onclick="setGamerTheme('esports')" class="theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-amber-200">
+            🏆 Esports
+          </button>
+          <button data-theme-btn="arcade" onclick="setGamerTheme('arcade')" class="theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-emerald-200">
+            👾 Arcade
+          </button>
+          <button data-theme-btn="boss" onclick="setGamerTheme('boss')" class="theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-rose-200">
+            🔥 Boss Raid
+          </button>
+        </div>
+
+        <button id="btn-install-pwa" class="hidden accent-btn text-white text-xs font-bold px-3 py-2 rounded-xl transition items-center gap-1.5">
+          <span>📲</span> Instalar
+        </button>
+        <button onclick="openPokepediaModal()" class="bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/50 text-indigo-200 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+          <span>🧬</span> Poképédia & Megas
+        </button>
+        <button onclick="equipBestDpsAll()" class="bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+          <span>⚡</span> Best DPS em Todos
+        </button>
+        <button onclick="openTypeMatrixModal()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+          <span>📊</span> Tipagens
+        </button>
+        <button onclick="copyFormattedCombo()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/20">
+          <span>📋</span> Copiar Combo
+        </button>
+        <button onclick="resetTeam()" class="bg-slate-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs font-semibold px-2.5 py-2 rounded-xl transition">
+          🔄 Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- LEFT COLUMN: Hexagon, DPS Rotation & Diagnostics -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+
+      <!-- Hexagon Visualizer Card -->
+      <div class="gamer-card p-4 flex flex-col items-center relative">
+        <div class="w-full flex items-center justify-between mb-1">
+          <span class="font-display text-xs font-bold uppercase tracking-wider text-slate-300">Reator Hexagonal do Ciclo</span>
+          <span id="cycle-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+            Ciclo Incompleto (0/6)
+          </span>
+        </div>
+
+        <svg id="hex-diagram" viewBox="0 0 420 385" class="w-full max-w-[390px] h-auto select-none my-1"></svg>
+
+        <div class="w-full flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-emerald-400 inline-block"></span> Detona marca</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-0.5 border-t-2 border-dashed border-rose-500 inline-block"></span> Quebra</span>
+          <span class="flex items-center gap-1.5"><span class="text-amber-300">🔒</span> Travado</span>
+        </div>
+      </div>
+
+      <!-- Dedicated DPS & TM Rotation Panel -->
+      <div class="gamer-card p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="font-display text-sm font-bold text-white flex items-center gap-2">
+              <span>🔥</span> ROTAÇÃO & MAIOR DANO (TMs DPS)
+            </h2>
+            <p class="text-[11px] text-slate-400">Sequência 1→2→3→4→5→6→1 com golpe de maior dano e sinergia de marca.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Dano Total TMs</div>
+            <div id="total-dps-power" class="text-sm font-black text-amber-300">0 PWR</div>
+          </div>
+        </div>
+
+        <div id="dps-rotation-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Smart Diagnostic Panel -->
+      <div id="diagnostic-panel" class="gamer-card p-4"></div>
+
+      <!-- Current Detonation Flow Card -->
+      <div class="gamer-card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Fluxo de Detonação Atual
+            </h2>
+            <p class="text-[11px] text-slate-400">Clique em ✨ Corrigir nas quebras para filtrar Pokémon compatíveis.</p>
+          </div>
+          <button onclick="loadExampleTeam()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">
+            ⚡ Exemplo 6/6
+          </button>
+        </div>
+        <div id="transitions-list" class="space-y-2"></div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: 6 Slots + 720 Permutations Engine -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- 6 Slots Grid -->
+      <div class="gamer-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="font-display text-base font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+              ESCALAÇÃO DO TIME (SLOTS 01 A 06)
+            </h2>
+            <p class="text-xs text-slate-400">
+              Sprites reais, evolução rápida (Base → Mega/Final), seletor de TM com poder/DPS e botão de maior dano.
+            </p>
+          </div>
+        </div>
+
+        <div id="slots-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- 720 Permutations Combinatorial Engine -->
+      <div class="gamer-card p-4 flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 class="font-display text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">
+              <span>🔄</span> MOTOR DE 720 PERMUTAÇÕES
+              <span id="valid-count-badge" class="font-sans text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                0 ciclos
+              </span>
+            </h3>
+            <p class="text-xs text-slate-400">Testa todas as 6! = 720 ordens respeitando slots travados.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button data-filter="all" onclick="setFilter('all')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+              Todos Válidos
+            </button>
+            <button data-filter="pure" onclick="setFilter('pure')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+              Sem Normal
+            </button>
+            <button data-filter="withNormal" onclick="setFilter('withNormal')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+              Com Normal
+            </button>
+            <button data-filter="minSwaps" onclick="setFilter('minSwaps')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+              Menor Troca
+            </button>
+          </div>
+        </div>
+
+        <div id="permutations-results" class="space-y-2.5 max-h-[450px] overflow-y-auto pr-1"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- MODAL: Poképédia, Megas & TMs -->
+  <div id="pokepedia-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-6xl w-full p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="font-display text-base sm:text-lg font-bold text-white flex items-center gap-2 flex-wrap">
+            <span>🧬</span> POKÉPÉDIA, LINHAS EVOLUTIVAS & MEGAS
+            <span id="pokepedia-count-badge" class="font-sans text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">0 espécies</span>
+          </h3>
+          <p class="text-xs text-slate-400">Veja os sprites, TMs de maior dano (DPS) e equipe direto em qualquer slot.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+            <button id="tab-btn-browse" onclick="switchPokepediaTab('browse')" class="px-3 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition">Explorar</button>
+            <button id="tab-btn-add" onclick="switchPokepediaTab('add')" class="px-3 py-1 rounded-lg font-semibold text-slate-400 hover:text-white transition">+ Adicionar</button>
+          </div>
+          <button onclick="closePokepediaModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800">✕</button>
+        </div>
+      </div>
+
+      <div id="pokepedia-target-banner" class="hidden mt-3 p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="pokepedia-target-text" class="text-emerald-200 font-medium"></div>
+        <button onclick="clearPokepediaTarget()" class="text-emerald-300 hover:text-white underline font-semibold">Mostrar todos</button>
+      </div>
+
+      <!-- TAB 1: Browse -->
+      <div id="pokepedia-tab-browse" class="flex-1 flex flex-col min-h-0 mt-3">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
+          <input
+            id="pokepedia-search"
+            type="text"
+            placeholder="Buscar Pokémon, Mega ou linha (ex: Mega Charizard, Lucario, Rayquaza...)"
+            oninput="renderPokepediaList()"
+            class="sm:col-span-5 bg-slate-950 border border-slate-800 focus:border-cyan-400 focus:outline-none rounded-xl px-3 py-2 text-xs text-white"
+          />
+          <select id="pokepedia-stage-filter" onchange="renderPokepediaList()" class="sm:col-span-3 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none">
+            <option value="ALL">Estágio: Todos</option>
+            <option value="Base">Base</option>
+            <option value="Evolução">Evolução</option>
+            <option value="Final/Mega">Final / Mega</option>
+            <option value="Lendário">Lendário</option>
+          </select>
+          <select id="pokepedia-type-filter" onchange="renderPokepediaList()" class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none">
+            <option value="ALL">Tipagem: Todas</option>
+          </select>
+          <select id="pokepedia-slot-target" onchange="setPokepediaSlotTarget(this.value)" class="sm:col-span-2 bg-slate-950 border border-indigo-500/40 rounded-xl px-2.5 py-2 text-xs text-indigo-300 font-semibold focus:outline-none">
+            <option value="0">Alvo: Slot 1</option>
+            <option value="1">Alvo: Slot 2</option>
+            <option value="2">Alvo: Slot 3</option>
+            <option value="3">Alvo: Slot 4</option>
+            <option value="4">Alvo: Slot 5</option>
+            <option value="5">Alvo: Slot 6</option>
+          </select>
+        </div>
+
+        <div id="pokepedia-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto pr-1 flex-1"></div>
+      </div>
+
+      <!-- TAB 2: Add / Import -->
+      <div id="pokepedia-tab-add" class="hidden flex-1 overflow-y-auto mt-3 space-y-4 pr-1">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h4 class="text-sm font-bold text-white">Cadastrar Nova Espécie / Mega / Evolução</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Nome *</label>
+              <input id="new-pkm-name" type="text" placeholder="Ex: Mega Charizard Z" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Dex # (Sprite)</label>
+              <input id="new-pkm-dex" type="number" value="6" min="1" max="1025" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Estágio</label>
+              <select id="new-pkm-stage" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                <option value="Base">Base</option>
+                <option value="Evolução">Evolução</option>
+                <option value="Final/Mega" selected>Final / Mega</option>
+                <option value="Lendário">Lendário</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Família Evolutiva</label>
+              <input id="new-pkm-family" type="text" placeholder="Ex: Charmander" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Evolui Para</label>
+              <input id="new-pkm-evolvesTo" type="text" placeholder="Opcional" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1.5">Tipos de Skills Disponíveis *</label>
+            <div id="new-pkm-types-picker" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="addCustomPokemon()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+              + Salvar na Poképédia
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-white">Importação em Lote (Texto ou JSON)</h4>
+              <p class="text-[11px] text-slate-400">Formato: <code class="text-cyan-300">Nome | Dex | Estágio | Tipos | Família</code></p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="exportPokepediaJson()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Copiar JSON</button>
+              <button onclick="resetPokepediaDefault()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/50 text-rose-300 text-xs font-semibold">Restaurar Padrão</button>
+            </div>
+          </div>
+          <textarea id="bulk-import-input" rows="3" placeholder="Mega Blaziken | 257 | Final/Mega | Fogo, Lutador | Torchic" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none"></textarea>
+          <div class="flex justify-end">
+            <button onclick="importBulkPokepedia()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+              Importar Lista
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Tabela de Tipagens -->
+  <div id="matrix-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-5 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="font-display text-lg font-bold text-white">Tabela Oficial de Tipagens & Sinergias</h3>
+          <p class="text-xs text-slate-400">Clique em um tipo para ver quem ele detona e quem detona a marca dele.</p>
+        </div>
+        <button onclick="closeTypeMatrixModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800">✕</button>
+      </div>
+      <div id="matrix-inspector" class="mb-4 p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"></div>
+      <div id="matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    const TYPES_CONFIG = {
+      'Fogo':     { emoji: '🔥', hex: '#f97316', bg: 'bg-orange-500/20',  text: 'text-orange-300',  border: 'border-orange-500/40',  detonates: ['Voador', 'Terra', 'Água'], bestTm: { name: 'Blast Burn / Flare Blitz', power: 150, tier: 'S+' }, tms: [{ name: 'Flare Blitz', power: 120, tier: 'S' }, { name: 'Flamethrower', power: 90, tier: 'A' }, { name: 'Heat Wave', power: 95, tier: 'A' }] },
+      'Água':     { emoji: '💧', hex: '#38bdf8', bg: 'bg-sky-500/20',     text: 'text-sky-300',     border: 'border-sky-500/40',     detonates: ['Elétrico', 'Gelo', 'Planta'], bestTm: { name: 'Hydro Cannon', power: 150, tier: 'S+' }, tms: [{ name: 'Hydro Pump', power: 110, tier: 'S' }, { name: 'Surf', power: 90, tier: 'A' }, { name: 'Aqua Tail', power: 90, tier: 'A' }] },
+      'Planta':   { emoji: '🌿', hex: '#22c55e', bg: 'bg-green-500/20',   text: 'text-green-300',   border: 'border-green-500/40',   detonates: ['Fogo', 'Inseto', 'Veneno'], bestTm: { name: 'Frenzy Plant / Leaf Storm', power: 150, tier: 'S+' }, tms: [{ name: 'Leaf Storm', power: 130, tier: 'S' }, { name: 'Power Whip', power: 120, tier: 'S' }, { name: 'Energy Ball', power: 90, tier: 'A' }] },
+      'Elétrico': { emoji: '⚡', hex: '#facc15', bg: 'bg-yellow-500/20',  text: 'text-yellow-300',  border: 'border-yellow-500/40',  detonates: ['Água', 'Psíquico', 'Aço'], bestTm: { name: 'Volt Tackle / Thunder', power: 120, tier: 'S+' }, tms: [{ name: 'Volt Tackle', power: 120, tier: 'S+' }, { name: 'Thunderbolt', power: 90, tier: 'A' }, { name: 'Wild Charge', power: 90, tier: 'A' }] },
+      'Gelo':     { emoji: '❄️', hex: '#67e8f9', bg: 'bg-cyan-500/20',    text: 'text-cyan-300',    border: 'border-cyan-500/40',    detonates: ['Pedra', 'Lutador', 'Fogo'], bestTm: { name: 'Blizzard', power: 110, tier: 'S+' }, tms: [{ name: 'Blizzard', power: 110, tier: 'S+' }, { name: 'Ice Beam', power: 90, tier: 'A' }, { name: 'Icicle Crash', power: 85, tier: 'A' }] },
+      'Lutador':  { emoji: '🥊', hex: '#ef4444', bg: 'bg-red-500/20',     text: 'text-red-300',     border: 'border-red-500/40',     detonates: ['Psíquico', 'Sombrio', 'Fantasma'], bestTm: { name: 'Focus Blast / Hi Jump Kick', power: 130, tier: 'S+' }, tms: [{ name: 'Close Combat', power: 120, tier: 'S' }, { name: 'Focus Blast', power: 120, tier: 'S+' }, { name: 'Aura Sphere', power: 80, tier: 'A' }] },
+      'Veneno':   { emoji: '☠️', hex: '#c084fc', bg: 'bg-purple-500/20',  text: 'text-purple-300',  border: 'border-purple-500/40',  detonates: ['Fogo', 'Voador', 'Inseto'], bestTm: { name: 'Gunk Shot', power: 120, tier: 'S+' }, tms: [{ name: 'Gunk Shot', power: 120, tier: 'S+' }, { name: 'Sludge Bomb', power: 90, tier: 'A' }, { name: 'Poison Jab', power: 80, tier: 'B+' }] },
+      'Terra':    { emoji: '🏜️', hex: '#d97706', bg: 'bg-amber-600/20',   text: 'text-amber-300',   border: 'border-amber-500/40',   detonates: ['Água', 'Pedra', 'Planta'], bestTm: { name: 'Earthquake', power: 100, tier: 'S+' }, tms: [{ name: 'Earthquake', power: 100, tier: 'S+' }, { name: 'Earth Power', power: 90, tier: 'A' }, { name: 'High Horsepower', power: 95, tier: 'A+' }] },
+      'Voador':   { emoji: '🌪️', hex: '#93c5fd', bg: 'bg-blue-400/20',    text: 'text-blue-200',    border: 'border-blue-400/40',    detonates: ['Gelo', 'Terra', 'Dragão'], bestTm: { name: 'Hurricane / Brave Bird', power: 120, tier: 'S+' }, tms: [{ name: 'Brave Bird', power: 120, tier: 'S+' }, { name: 'Hurricane', power: 110, tier: 'S' }, { name: 'Air Slash', power: 75, tier: 'B+' }] },
+      'Psíquico': { emoji: '🔮', hex: '#f472b6', bg: 'bg-pink-500/20',    text: 'text-pink-300',    border: 'border-pink-500/40',    detonates: ['Fantasma', 'Sombrio', 'Aço'], bestTm: { name: 'Psystrike / Future Sight', power: 120, tier: 'S+' }, tms: [{ name: 'Psystrike', power: 120, tier: 'S+' }, { name: 'Psychic', power: 90, tier: 'A' }, { name: 'Zen Headbutt', power: 80, tier: 'B+' }] },
+      'Inseto':   { emoji: '🐞', hex: '#a3e635', bg: 'bg-lime-500/20',    text: 'text-lime-300',    border: 'border-lime-500/40',    detonates: ['Voador', 'Sombrio', 'Fantasma'], bestTm: { name: 'Megahorn', power: 120, tier: 'S+' }, tms: [{ name: 'Megahorn', power: 120, tier: 'S+' }, { name: 'Bug Buzz', power: 90, tier: 'A' }, { name: 'X-Scissor', power: 80, tier: 'B+' }] },
+      'Pedra':    { emoji: '🪨', hex: '#a8a29e', bg: 'bg-stone-500/20',   text: 'text-stone-300',   border: 'border-stone-500/40',   detonates: ['Lutador', 'Aço', 'Psíquico'], bestTm: { name: 'Stone Edge / Head Smash', power: 150, tier: 'S+' }, tms: [{ name: 'Stone Edge', power: 100, tier: 'S' }, { name: 'Rock Slide', power: 75, tier: 'A' }, { name: 'Power Gem', power: 80, tier: 'B+' }] },
+      'Fantasma': { emoji: '👻', hex: '#818cf8', bg: 'bg-indigo-500/20',  text: 'text-indigo-300',  border: 'border-indigo-500/40',  detonates: ['Fada', 'Veneno', 'Dragão'], bestTm: { name: 'Shadow Ball / Phantom Force', power: 90, tier: 'S+' }, tms: [{ name: 'Shadow Ball', power: 80, tier: 'S' }, { name: 'Phantom Force', power: 90, tier: 'S+' }, { name: 'Hex', power: 65, tier: 'B' }] },
+      'Dragão':   { emoji: '🐉', hex: '#a78bfa', bg: 'bg-violet-500/20',  text: 'text-violet-300',  border: 'border-violet-500/40',  detonates: ['Elétrico', 'Pedra', 'Fada'], bestTm: { name: 'Draco Meteor / Outrage', power: 130, tier: 'S+' }, tms: [{ name: 'Draco Meteor', power: 130, tier: 'S+' }, { name: 'Outrage', power: 120, tier: 'S' }, { name: 'Dragon Claw', power: 80, tier: 'A' }] },
+      'Sombrio':  { emoji: '🌑', hex: '#94a3b8', bg: 'bg-slate-600/30',   text: 'text-slate-200',   border: 'border-slate-500/50',   detonates: ['Fada', 'Lutador', 'Veneno'], bestTm: { name: 'Dark Pulse / Foul Play', power: 95, tier: 'S+' }, tms: [{ name: 'Dark Pulse', power: 80, tier: 'S' }, { name: 'Crunch', power: 80, tier: 'A' }, { name: 'Night Slash', power: 70, tier: 'B+' }] },
+      'Aço':      { emoji: '🛡️', hex: '#cbd5e1', bg: 'bg-zinc-400/20',    text: 'text-zinc-200',    border: 'border-zinc-400/40',    detonates: ['Elétrico', 'Terra', 'Inseto'], bestTm: { name: 'Meteor Mash / Iron Tail', power: 100, tier: 'S+' }, tms: [{ name: 'Meteor Mash', power: 90, tier: 'S+' }, { name: 'Iron Head', power: 80, tier: 'A' }, { name: 'Flash Cannon', power: 80, tier: 'A' }] },
+      'Fada':     { emoji: '✨', hex: '#f9a8d4', bg: 'bg-rose-400/20',    text: 'text-rose-200',    border: 'border-rose-400/40',    detonates: ['Gelo', 'Planta', 'Dragão'], bestTm: { name: 'Moonblast', power: 95, tier: 'S+' }, tms: [{ name: 'Moonblast', power: 95, tier: 'S+' }, { name: 'Play Rough', power: 90, tier: 'S' }, { name: 'Dazzling Gleam', power: 80, tier: 'A' }] },
+      'Normal':   { emoji: '⭐', hex: '#e2e8f0', bg: 'bg-neutral-500/25', text: 'text-neutral-200', border: 'border-neutral-400/40', detonates: ['Todos os Tipos (Coringa)'], bestTm: { name: 'Hyper Beam / Double-Edge', power: 150, tier: 'S+' }, tms: [{ name: 'Double-Edge', power: 120, tier: 'S' }, { name: 'Hyper Voice', power: 90, tier: 'A' }, { name: 'Body Slam', power: 85, tier: 'A' }] }
+    };
+
+    const ALL_TYPES = Object.keys(TYPES_CONFIG);
+
+    function canDetonate(markType, attackerType) {
+      if (!markType || !attackerType) return false;
+      if (markType === 'Normal' || attackerType === 'Normal') return true;
+      const cfg = TYPES_CONFIG[attackerType];
+      return cfg ? cfg.detonates.includes(markType) : false;
+    }
+
+    function getDetonatorsFor(markType, includeNormal = false) {
+      return ALL_TYPES.filter(t => {
+        if (!includeNormal && t === 'Normal') return false;
+        return canDetonate(markType, t);
+      });
+    }
+
+    function getSpriteUrls(dex, isMega = false) {
+      const safeDex = parseInt(dex, 10) || 25;
+      const artwork = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${safeDex}.png`;
+      const standard = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${safeDex}.png`;
+      return { artwork, standard };
+    }
+
+    function renderPokemonSprite(dex, name, type, sizeClass = 'w-12 h-12') {
+      const cfg = TYPES_CONFIG[type] || TYPES_CONFIG['Normal'];
+      const { artwork, standard } = getSpriteUrls(dex);
+      const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#0f172a"/><circle cx="48" cy="48" r="32" fill="${cfg.hex}" opacity="0.22"/><text x="48" y="57" text-anchor="middle" font-size="34">${cfg.emoji}</text></svg>`)}`;
+      return `
+        <img
+          src="${artwork}"
+          alt="${escapeHtml(name)}"
+          loading="lazy"
+          data-standard="${standard}"
+          data-fallback="${fallbackSvg}"
+          onerror="if(!this.dataset.triedStd){this.dataset.triedStd='1';this.src=this.dataset.standard;}else if(!this.dataset.triedFb){this.dataset.triedFb='1';this.src=this.dataset.fallback;}"
+          class="${sizeClass} object-contain rounded-xl bg-slate-900/90 border border-slate-700/70 p-1 shrink-0"
+        />
+      `;
+    }
+
+    const POKEPEDIA_STORAGE_KEY = 'idle_pokemoon_pokepedia_v3';
+
+    const DEFAULT_POKEPEDIA = [
+      { id: 'bulbasaur', dex: 1, name: 'Bulbasaur', stage: 'Base', family: 'Bulbasaur', evolvesTo: 'Ivysaur', types: ['Planta', 'Veneno'], dpsBonus: 72 },
+      { id: 'ivysaur', dex: 2, name: 'Ivysaur', stage: 'Evolução', family: 'Bulbasaur', evolvesTo: 'Venusaur', types: ['Planta', 'Veneno'], dpsBonus: 92 },
+      { id: 'venusaur', dex: 3, name: 'Venusaur', stage: 'Final/Mega', family: 'Bulbasaur', evolvesTo: 'Mega Venusaur', types: ['Planta', 'Veneno', 'Terra'], dpsBonus: 122 },
+      { id: 'mega-venusaur', dex: 3, name: 'Mega Venusaur', stage: 'Final/Mega', family: 'Bulbasaur', evolvesTo: '', types: ['Planta', 'Veneno', 'Terra'], dpsBonus: 148 },
+
+      { id: 'charmander', dex: 4, name: 'Charmander', stage: 'Base', family: 'Charmander', evolvesTo: 'Charmeleon', types: ['Fogo'], dpsBonus: 74 },
+      { id: 'charmeleon', dex: 5, name: 'Charmeleon', stage: 'Evolução', family: 'Charmander', evolvesTo: 'Charizard', types: ['Fogo'], dpsBonus: 95 },
+      { id: 'charizard', dex: 6, name: 'Charizard', stage: 'Final/Mega', family: 'Charmander', evolvesTo: 'Mega Charizard X / Y', types: ['Fogo', 'Voador', 'Dragão'], dpsBonus: 126 },
+      { id: 'mega-charizard-x', dex: 6, name: 'Mega Charizard X', stage: 'Final/Mega', family: 'Charmander', evolvesTo: '', types: ['Fogo', 'Dragão'], dpsBonus: 155 },
+      { id: 'mega-charizard-y', dex: 6, name: 'Mega Charizard Y', stage: 'Final/Mega', family: 'Charmander', evolvesTo: '', types: ['Fogo', 'Voador'], dpsBonus: 154 },
+
+      { id: 'squirtle', dex: 7, name: 'Squirtle', stage: 'Base', family: 'Squirtle', evolvesTo: 'Wartortle', types: ['Água'], dpsBonus: 72 },
+      { id: 'wartortle', dex: 8, name: 'Wartortle', stage: 'Evolução', family: 'Squirtle', evolvesTo: 'Blastoise', types: ['Água'], dpsBonus: 92 },
+      { id: 'blastoise', dex: 9, name: 'Blastoise', stage: 'Final/Mega', family: 'Squirtle', evolvesTo: 'Mega Blastoise', types: ['Água', 'Gelo', 'Aço'], dpsBonus: 124 },
+      { id: 'mega-blastoise', dex: 9, name: 'Mega Blastoise', stage: 'Final/Mega', family: 'Squirtle', evolvesTo: '', types: ['Água', 'Aço'], dpsBonus: 150 },
+
+      { id: 'beedrill', dex: 15, name: 'Beedrill', stage: 'Final/Mega', family: 'Beedrill', evolvesTo: 'Mega Beedrill', types: ['Inseto', 'Veneno'], dpsBonus: 112 },
+      { id: 'mega-beedrill', dex: 15, name: 'Mega Beedrill', stage: 'Final/Mega', family: 'Beedrill', evolvesTo: '', types: ['Inseto', 'Veneno'], dpsBonus: 144 },
+
+      { id: 'pidgeot', dex: 18, name: 'Pidgeot', stage: 'Final/Mega', family: 'Pidgeot', evolvesTo: 'Mega Pidgeot', types: ['Voador', 'Normal'], dpsBonus: 114 },
+      { id: 'mega-pidgeot', dex: 18, name: 'Mega Pidgeot', stage: 'Final/Mega', family: 'Pidgeot', evolvesTo: '', types: ['Voador', 'Normal'], dpsBonus: 142 },
+
+      { id: 'pikachu', dex: 25, name: 'Pikachu', stage: 'Base', family: 'Pikachu', evolvesTo: 'Raichu', types: ['Elétrico'], dpsBonus: 82 },
+      { id: 'raichu', dex: 26, name: 'Raichu', stage: 'Final/Mega', family: 'Pikachu', evolvesTo: '', types: ['Elétrico', 'Psíquico', 'Normal'], dpsBonus: 120 },
+
+      { id: 'alakazam', dex: 65, name: 'Alakazam', stage: 'Final/Mega', family: 'Alakazam', evolvesTo: 'Mega Alakazam', types: ['Psíquico', 'Fada'], dpsBonus: 132 },
+      { id: 'mega-alakazam', dex: 65, name: 'Mega Alakazam', stage: 'Final/Mega', family: 'Alakazam', evolvesTo: '', types: ['Psíquico', 'Fada'], dpsBonus: 160 },
+
+      { id: 'slowbro', dex: 80, name: 'Slowbro', stage: 'Final/Mega', family: 'Slowbro', evolvesTo: 'Mega Slowbro', types: ['Água', 'Psíquico'], dpsBonus: 116 },
+      { id: 'mega-slowbro', dex: 80, name: 'Mega Slowbro', stage: 'Final/Mega', family: 'Slowbro', evolvesTo: '', types: ['Água', 'Psíquico'], dpsBonus: 140 },
+
+      { id: 'gastly', dex: 92, name: 'Gastly', stage: 'Base', family: 'Gastly', evolvesTo: 'Haunter', types: ['Fantasma', 'Veneno'], dpsBonus: 78 },
+      { id: 'haunter', dex: 93, name: 'Haunter', stage: 'Evolução', family: 'Gastly', evolvesTo: 'Gengar', types: ['Fantasma', 'Veneno'], dpsBonus: 98 },
+      { id: 'gengar', dex: 94, name: 'Gengar', stage: 'Final/Mega', family: 'Gastly', evolvesTo: 'Mega Gengar', types: ['Fantasma', 'Veneno', 'Sombrio'], dpsBonus: 134 },
+      { id: 'mega-gengar', dex: 94, name: 'Mega Gengar', stage: 'Final/Mega', family: 'Gastly', evolvesTo: '', types: ['Fantasma', 'Veneno', 'Psíquico'], dpsBonus: 162 },
+
+      { id: 'kangaskhan', dex: 115, name: 'Kangaskhan', stage: 'Final/Mega', family: 'Kangaskhan', evolvesTo: 'Mega Kangaskhan', types: ['Normal', 'Terra', 'Lutador'], dpsBonus: 118 },
+      { id: 'mega-kangaskhan', dex: 115, name: 'Mega Kangaskhan', stage: 'Final/Mega', family: 'Kangaskhan', evolvesTo: '', types: ['Normal', 'Lutador'], dpsBonus: 149 },
+
+      { id: 'pinsir', dex: 127, name: 'Pinsir', stage: 'Final/Mega', family: 'Pinsir', evolvesTo: 'Mega Pinsir', types: ['Inseto', 'Lutador'], dpsBonus: 118 },
+      { id: 'mega-pinsir', dex: 127, name: 'Mega Pinsir', stage: 'Final/Mega', family: 'Pinsir', evolvesTo: '', types: ['Inseto', 'Voador'], dpsBonus: 147 },
+
+      { id: 'magikarp', dex: 129, name: 'Magikarp', stage: 'Base', family: 'Magikarp', evolvesTo: 'Gyarados', types: ['Água', 'Normal'], dpsBonus: 45 },
+      { id: 'gyarados', dex: 130, name: 'Gyarados', stage: 'Final/Mega', family: 'Magikarp', evolvesTo: 'Mega Gyarados', types: ['Água', 'Voador', 'Dragão'], dpsBonus: 130 },
+      { id: 'mega-gyarados', dex: 130, name: 'Mega Gyarados', stage: 'Final/Mega', family: 'Magikarp', evolvesTo: '', types: ['Água', 'Sombrio'], dpsBonus: 153 },
+
+      { id: 'aerodactyl', dex: 142, name: 'Aerodactyl', stage: 'Final/Mega', family: 'Aerodactyl', evolvesTo: 'Mega Aerodactyl', types: ['Pedra', 'Voador'], dpsBonus: 122 },
+      { id: 'mega-aerodactyl', dex: 142, name: 'Mega Aerodactyl', stage: 'Final/Mega', family: 'Aerodactyl', evolvesTo: '', types: ['Pedra', 'Voador'], dpsBonus: 146 },
+
+      { id: 'snorlax', dex: 143, name: 'Snorlax', stage: 'Final/Mega', family: 'Snorlax', evolvesTo: '', types: ['Normal', 'Lutador', 'Terra'], dpsBonus: 124 },
+
+      { id: 'dratini', dex: 147, name: 'Dratini', stage: 'Base', family: 'Dratini', evolvesTo: 'Dragonair', types: ['Dragão'], dpsBonus: 76 },
+      { id: 'dragonair', dex: 148, name: 'Dragonair', stage: 'Evolução', family: 'Dratini', evolvesTo: 'Dragonite', types: ['Dragão', 'Água'], dpsBonus: 98 },
+      { id: 'dragonite', dex: 149, name: 'Dragonite', stage: 'Final/Mega', family: 'Dratini', evolvesTo: '', types: ['Dragão', 'Voador', 'Elétrico', 'Fogo'], dpsBonus: 138 },
+
+      { id: 'mewtwo', dex: 150, name: 'Mewtwo', stage: 'Lendário', family: 'Mewtwo', evolvesTo: 'Mega Mewtwo X / Y', types: ['Psíquico', 'Lutador', 'Fada'], dpsBonus: 165 },
+      { id: 'mega-mewtwo-x', dex: 150, name: 'Mega Mewtwo X', stage: 'Lendário', family: 'Mewtwo', evolvesTo: '', types: ['Psíquico', 'Lutador'], dpsBonus: 182 },
+      { id: 'mega-mewtwo-y', dex: 150, name: 'Mega Mewtwo Y', stage: 'Lendário', family: 'Mewtwo', evolvesTo: '', types: ['Psíquico', 'Fada'], dpsBonus: 185 },
+
+      { id: 'ampharos', dex: 181, name: 'Ampharos', stage: 'Final/Mega', family: 'Ampharos', evolvesTo: 'Mega Ampharos', types: ['Elétrico'], dpsBonus: 115 },
+      { id: 'mega-ampharos', dex: 181, name: 'Mega Ampharos', stage: 'Final/Mega', family: 'Ampharos', evolvesTo: '', types: ['Elétrico', 'Dragão'], dpsBonus: 142 },
+
+      { id: 'eevee', dex: 133, name: 'Eevee', stage: 'Base', family: 'Eevee', evolvesTo: 'Eeveelutions', types: ['Normal'], dpsBonus: 70 },
+      { id: 'vaporeon', dex: 134, name: 'Vaporeon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Água', 'Gelo'], dpsBonus: 122 },
+      { id: 'jolteon', dex: 135, name: 'Jolteon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Elétrico', 'Aço'], dpsBonus: 125 },
+      { id: 'flareon', dex: 136, name: 'Flareon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Fogo', 'Terra'], dpsBonus: 126 },
+      { id: 'espeon', dex: 196, name: 'Espeon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Psíquico', 'Fada'], dpsBonus: 128 },
+      { id: 'umbreon', dex: 197, name: 'Umbreon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Sombrio', 'Veneno'], dpsBonus: 116 },
+      { id: 'leafeon', dex: 470, name: 'Leafeon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Planta', 'Inseto'], dpsBonus: 124 },
+      { id: 'glaceon', dex: 471, name: 'Glaceon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Gelo', 'Água'], dpsBonus: 127 },
+      { id: 'sylveon', dex: 700, name: 'Sylveon', stage: 'Final/Mega', family: 'Eevee', evolvesTo: '', types: ['Fada', 'Psíquico'], dpsBonus: 125 },
+
+      { id: 'steelix', dex: 208, name: 'Steelix', stage: 'Final/Mega', family: 'Steelix', evolvesTo: 'Mega Steelix', types: ['Aço', 'Terra'], dpsBonus: 118 },
+      { id: 'mega-steelix', dex: 208, name: 'Mega Steelix', stage: 'Final/Mega', family: 'Steelix', evolvesTo: '', types: ['Aço', 'Terra'], dpsBonus: 143 },
+
+      { id: 'scizor', dex: 212, name: 'Scizor', stage: 'Final/Mega', family: 'Scizor', evolvesTo: 'Mega Scizor', types: ['Inseto', 'Aço', 'Lutador'], dpsBonus: 130 },
+      { id: 'mega-scizor', dex: 212, name: 'Mega Scizor', stage: 'Final/Mega', family: 'Scizor', evolvesTo: '', types: ['Inseto', 'Aço'], dpsBonus: 152 },
+
+      { id: 'heracross', dex: 214, name: 'Heracross', stage: 'Final/Mega', family: 'Heracross', evolvesTo: 'Mega Heracross', types: ['Lutador', 'Inseto'], dpsBonus: 126 },
+      { id: 'mega-heracross', dex: 214, name: 'Mega Heracross', stage: 'Final/Mega', family: 'Heracross', evolvesTo: '', types: ['Lutador', 'Inseto'], dpsBonus: 151 },
+
+      { id: 'houndoom', dex: 229, name: 'Houndoom', stage: 'Final/Mega', family: 'Houndoom', evolvesTo: 'Mega Houndoom', types: ['Sombrio', 'Fogo'], dpsBonus: 122 },
+      { id: 'mega-houndoom', dex: 229, name: 'Mega Houndoom', stage: 'Final/Mega', family: 'Houndoom', evolvesTo: '', types: ['Sombrio', 'Fogo'], dpsBonus: 148 },
+
+      { id: 'larvitar', dex: 246, name: 'Larvitar', stage: 'Base', family: 'Larvitar', evolvesTo: 'Pupitar', types: ['Pedra', 'Terra'], dpsBonus: 75 },
+      { id: 'pupitar', dex: 247, name: 'Pupitar', stage: 'Evolução', family: 'Larvitar', evolvesTo: 'Tyranitar', types: ['Pedra', 'Terra'], dpsBonus: 96 },
+      { id: 'tyranitar', dex: 248, name: 'Tyranitar', stage: 'Final/Mega', family: 'Larvitar', evolvesTo: 'Mega Tyranitar', types: ['Pedra', 'Sombrio', 'Terra', 'Lutador'], dpsBonus: 136 },
+      { id: 'mega-tyranitar', dex: 248, name: 'Mega Tyranitar', stage: 'Final/Mega', family: 'Larvitar', evolvesTo: '', types: ['Pedra', 'Sombrio', 'Terra'], dpsBonus: 160 },
+
+      { id: 'raikou', dex: 243, name: 'Raikou', stage: 'Lendário', family: 'Raikou', evolvesTo: '', types: ['Elétrico', 'Sombrio'], dpsBonus: 145 },
+      { id: 'entei', dex: 244, name: 'Entei', stage: 'Lendário', family: 'Entei', evolvesTo: '', types: ['Fogo', 'Pedra'], dpsBonus: 145 },
+      { id: 'suicune', dex: 245, name: 'Suicune', stage: 'Lendário', family: 'Suicune', evolvesTo: '', types: ['Água', 'Gelo'], dpsBonus: 144 },
+      { id: 'lugia', dex: 249, name: 'Lugia', stage: 'Lendário', family: 'Lugia', evolvesTo: '', types: ['Psíquico', 'Voador', 'Água'], dpsBonus: 158 },
+      { id: 'ho-oh', dex: 250, name: 'Ho-Oh', stage: 'Lendário', family: 'Ho-Oh', evolvesTo: '', types: ['Fogo', 'Voador', 'Sagrado'], dpsBonus: 160 },
+
+      { id: 'sceptile', dex: 254, name: 'Sceptile', stage: 'Final/Mega', family: 'Sceptile', evolvesTo: 'Mega Sceptile', types: ['Planta'], dpsBonus: 124 },
+      { id: 'mega-sceptile', dex: 254, name: 'Mega Sceptile', stage: 'Final/Mega', family: 'Sceptile', evolvesTo: '', types: ['Planta', 'Dragão'], dpsBonus: 150 },
+
+      { id: 'blaziken', dex: 257, name: 'Blaziken', stage: 'Final/Mega', family: 'Blaziken', evolvesTo: 'Mega Blaziken', types: ['Fogo', 'Lutador'], dpsBonus: 132 },
+      { id: 'mega-blaziken', dex: 257, name: 'Mega Blaziken', stage: 'Final/Mega', family: 'Blaziken', evolvesTo: '', types: ['Fogo', 'Lutador'], dpsBonus: 158 },
+
+      { id: 'swampert', dex: 260, name: 'Swampert', stage: 'Final/Mega', family: 'Swampert', evolvesTo: 'Mega Swampert', types: ['Água', 'Terra'], dpsBonus: 128 },
+      { id: 'mega-swampert', dex: 260, name: 'Mega Swampert', stage: 'Final/Mega', family: 'Swampert', evolvesTo: '', types: ['Água', 'Terra'], dpsBonus: 154 },
+
+      { id: 'gardevoir', dex: 282, name: 'Gardevoir', stage: 'Final/Mega', family: 'Ralts', evolvesTo: 'Mega Gardevoir', types: ['Psíquico', 'Fada', 'Elétrico'], dpsBonus: 130 },
+      { id: 'mega-gardevoir', dex: 282, name: 'Mega Gardevoir', stage: 'Final/Mega', family: 'Ralts', evolvesTo: '', types: ['Psíquico', 'Fada'], dpsBonus: 156 },
+      { id: 'gallade', dex: 475, name: 'Gallade', stage: 'Final/Mega', family: 'Ralts', evolvesTo: 'Mega Gallade', types: ['Psíquico', 'Lutador', 'Aço'], dpsBonus: 128 },
+      { id: 'mega-gallade', dex: 475, name: 'Mega Gallade', stage: 'Final/Mega', family: 'Ralts', evolvesTo: '', types: ['Psíquico', 'Lutador'], dpsBonus: 152 },
+
+      { id: 'sableye', dex: 302, name: 'Sableye', stage: 'Final/Mega', family: 'Sableye', evolvesTo: 'Mega Sableye', types: ['Sombrio', 'Fantasma'], dpsBonus: 108 },
+      { id: 'mega-sableye', dex: 302, name: 'Mega Sableye', stage: 'Final/Mega', family: 'Sableye', evolvesTo: '', types: ['Sombrio', 'Fantasma'], dpsBonus: 134 },
+      { id: 'mawile', dex: 303, name: 'Mawile', stage: 'Final/Mega', family: 'Mawile', evolvesTo: 'Mega Mawile', types: ['Aço', 'Fada'], dpsBonus: 114 },
+      { id: 'mega-mawile', dex: 303, name: 'Mega Mawile', stage: 'Final/Mega', family: 'Mawile', evolvesTo: '', types: ['Aço', 'Fada'], dpsBonus: 146 },
+      { id: 'aggron', dex: 306, name: 'Aggron', stage: 'Final/Mega', family: 'Aggron', evolvesTo: 'Mega Aggron', types: ['Aço', 'Pedra', 'Terra'], dpsBonus: 124 },
+      { id: 'mega-aggron', dex: 306, name: 'Mega Aggron', stage: 'Final/Mega', family: 'Aggron', evolvesTo: '', types: ['Aço'], dpsBonus: 148 },
+      { id: 'medicham', dex: 308, name: 'Medicham', stage: 'Final/Mega', family: 'Medicham', evolvesTo: 'Mega Medicham', types: ['Lutador', 'Psíquico'], dpsBonus: 115 },
+      { id: 'mega-medicham', dex: 308, name: 'Mega Medicham', stage: 'Final/Mega', family: 'Medicham', evolvesTo: '', types: ['Lutador', 'Psíquico'], dpsBonus: 145 },
+      { id: 'manectric', dex: 310, name: 'Manectric', stage: 'Final/Mega', family: 'Manectric', evolvesTo: 'Mega Manectric', types: ['Elétrico'], dpsBonus: 116 },
+      { id: 'mega-manectric', dex: 310, name: 'Mega Manectric', stage: 'Final/Mega', family: 'Manectric', evolvesTo: '', types: ['Elétrico'], dpsBonus: 142 },
+      { id: 'sharpedo', dex: 319, name: 'Sharpedo', stage: 'Final/Mega', family: 'Sharpedo', evolvesTo: 'Mega Sharpedo', types: ['Água', 'Sombrio'], dpsBonus: 120 },
+      { id: 'mega-sharpedo', dex: 319, name: 'Mega Sharpedo', stage: 'Final/Mega', family: 'Sharpedo', evolvesTo: '', types: ['Água', 'Sombrio'], dpsBonus: 146 },
+      { id: 'camerupt', dex: 323, name: 'Camerupt', stage: 'Final/Mega', family: 'Camerupt', evolvesTo: 'Mega Camerupt', types: ['Fogo', 'Terra'], dpsBonus: 116 },
+      { id: 'mega-camerupt', dex: 323, name: 'Mega Camerupt', stage: 'Final/Mega', family: 'Camerupt', evolvesTo: '', types: ['Fogo', 'Terra'], dpsBonus: 144 },
+      { id: 'altaria', dex: 334, name: 'Altaria', stage: 'Final/Mega', family: 'Altaria', evolvesTo: 'Mega Altaria', types: ['Dragão', 'Voador'], dpsBonus: 112 },
+      { id: 'mega-altaria', dex: 334, name: 'Mega Altaria', stage: 'Final/Mega', family: 'Altaria', evolvesTo: '', types: ['Dragão', 'Fada'], dpsBonus: 140 },
+      { id: 'banette', dex: 354, name: 'Banette', stage: 'Final/Mega', family: 'Banette', evolvesTo: 'Mega Banette', types: ['Fantasma'], dpsBonus: 114 },
+      { id: 'mega-banette', dex: 354, name: 'Mega Banette', stage: 'Final/Mega', family: 'Banette', evolvesTo: '', types: ['Fantasma'], dpsBonus: 142 },
+      { id: 'absol', dex: 359, name: 'Absol', stage: 'Final/Mega', family: 'Absol', evolvesTo: 'Mega Absol', types: ['Sombrio'], dpsBonus: 120 },
+      { id: 'mega-absol', dex: 359, name: 'Mega Absol', stage: 'Final/Mega', family: 'Absol', evolvesTo: '', types: ['Sombrio'], dpsBonus: 147 },
+      { id: 'glalie', dex: 362, name: 'Glalie', stage: 'Final/Mega', family: 'Glalie', evolvesTo: 'Mega Glalie', types: ['Gelo'], dpsBonus: 112 },
+      { id: 'mega-glalie', dex: 362, name: 'Mega Glalie', stage: 'Final/Mega', family: 'Glalie', evolvesTo: '', types: ['Gelo'], dpsBonus: 140 },
+
+      { id: 'salamence', dex: 373, name: 'Salamence', stage: 'Final/Mega', family: 'Salamence', evolvesTo: 'Mega Salamence', types: ['Dragão', 'Voador', 'Fogo'], dpsBonus: 138 },
+      { id: 'mega-salamence', dex: 373, name: 'Mega Salamence', stage: 'Final/Mega', family: 'Salamence', evolvesTo: '', types: ['Dragão', 'Voador'], dpsBonus: 164 },
+      { id: 'metagross', dex: 376, name: 'Metagross', stage: 'Final/Mega', family: 'Beldum', evolvesTo: 'Mega Metagross', types: ['Aço', 'Psíquico', 'Terra'], dpsBonus: 138 },
+      { id: 'mega-metagross', dex: 376, name: 'Mega Metagross', stage: 'Final/Mega', family: 'Beldum', evolvesTo: '', types: ['Aço', 'Psíquico'], dpsBonus: 164 },
+      { id: 'latias', dex: 380, name: 'Latias', stage: 'Lendário', family: 'Latias', evolvesTo: 'Mega Latias', types: ['Dragão', 'Psíquico'], dpsBonus: 146 },
+      { id: 'mega-latias', dex: 380, name: 'Mega Latias', stage: 'Lendário', family: 'Latias', evolvesTo: '', types: ['Dragão', 'Psíquico'], dpsBonus: 166 },
+      { id: 'latios', dex: 381, name: 'Latios', stage: 'Lendário', family: 'Latios', evolvesTo: 'Mega Latios', types: ['Dragão', 'Psíquico'], dpsBonus: 150 },
+      { id: 'mega-latios', dex: 381, name: 'Mega Latios', stage: 'Lendário', family: 'Latios', evolvesTo: '', types: ['Dragão', 'Psíquico'], dpsBonus: 170 },
+      { id: 'rayquaza', dex: 384, name: 'Rayquaza', stage: 'Lendário', family: 'Rayquaza', evolvesTo: 'Mega Rayquaza', types: ['Dragão', 'Voador', 'Elétrico'], dpsBonus: 164 },
+      { id: 'mega-rayquaza', dex: 384, name: 'Mega Rayquaza', stage: 'Lendário', family: 'Rayquaza', evolvesTo: '', types: ['Dragão', 'Voador'], dpsBonus: 192 },
+
+      { id: 'infernape', dex: 392, name: 'Infernape', stage: 'Final/Mega', family: 'Infernape', evolvesTo: '', types: ['Fogo', 'Lutador'], dpsBonus: 128 },
+      { id: 'empoleon', dex: 395, name: 'Empoleon', stage: 'Final/Mega', family: 'Empoleon', evolvesTo: '', types: ['Água', 'Aço'], dpsBonus: 124 },
+      { id: 'torterra', dex: 389, name: 'Torterra', stage: 'Final/Mega', family: 'Torterra', evolvesTo: '', types: ['Planta', 'Terra'], dpsBonus: 122 },
+      { id: 'mega-lopunny', dex: 428, name: 'Mega Lopunny', stage: 'Final/Mega', family: 'Lopunny', evolvesTo: '', types: ['Normal', 'Lutador'], dpsBonus: 146 },
+      { id: 'garchomp', dex: 445, name: 'Garchomp', stage: 'Final/Mega', family: 'Gible', evolvesTo: 'Mega Garchomp', types: ['Dragão', 'Terra', 'Fogo', 'Pedra'], dpsBonus: 138 },
+      { id: 'mega-garchomp', dex: 445, name: 'Mega Garchomp', stage: 'Final/Mega', family: 'Gible', evolvesTo: '', types: ['Dragão', 'Terra'], dpsBonus: 162 },
+      { id: 'lucario', dex: 448, name: 'Lucario', stage: 'Final/Mega', family: 'Riolu', evolvesTo: 'Mega Lucario', types: ['Lutador', 'Aço', 'Psíquico', 'Sombrio'], dpsBonus: 132 },
+      { id: 'mega-lucario', dex: 448, name: 'Mega Lucario', stage: 'Final/Mega', family: 'Riolu', evolvesTo: '', types: ['Lutador', 'Aço'], dpsBonus: 160 },
+      { id: 'mega-abomasnow', dex: 460, name: 'Mega Abomasnow', stage: 'Final/Mega', family: 'Abomasnow', evolvesTo: '', types: ['Planta', 'Gelo'], dpsBonus: 142 },
+      { id: 'zoroark', dex: 571, name: 'Zoroark', stage: 'Final/Mega', family: 'Zorua', evolvesTo: '', types: ['Sombrio', 'Fantasma', 'Fogo'], dpsBonus: 128 },
+      { id: 'chandelure', dex: 609, name: 'Chandelure', stage: 'Final/Mega', family: 'Chandelure', evolvesTo: '', types: ['Fantasma', 'Fogo'], dpsBonus: 134 },
+      { id: 'hydreigon', dex: 635, name: 'Hydreigon', stage: 'Final/Mega', family: 'Hydreigon', evolvesTo: '', types: ['Sombrio', 'Dragão'], dpsBonus: 138 },
+      { id: 'greninja', dex: 658, name: 'Greninja', stage: 'Final/Mega', family: 'Greninja', evolvesTo: '', types: ['Água', 'Sombrio'], dpsBonus: 134 },
+      { id: 'mega-diancie', dex: 719, name: 'Mega Diancie', stage: 'Lendário', family: 'Diancie', evolvesTo: '', types: ['Pedra', 'Fada'], dpsBonus: 158 }
+    ];
+
+    const TEAM_STORAGE_KEY = 'idle_pokemoon_team_v3';
+    const THEME_STORAGE_KEY = 'idle_pokemoon_theme_v3';
+
+    const DEFAULT_TEAM = [
+      { name: 'Mega Charizard X', dex: 6, type: 'Fogo', tmName: 'Blast Burn / Flare Blitz', locked: false },
+      { name: 'Dragonite', dex: 149, type: 'Voador', tmName: 'Hurricane / Brave Bird', locked: false },
+      { name: 'Mega Garchomp', dex: 445, type: 'Gelo', tmName: 'Blizzard', locked: false },
+      { name: 'Mega Tyranitar', dex: 248, type: 'Pedra', tmName: 'Stone Edge / Head Smash', locked: false },
+      { name: 'Mega Lucario', dex: 448, type: 'Lutador', tmName: 'Focus Blast / Hi Jump Kick', locked: false },
+      { name: 'Mega Gengar', dex: 94, type: 'Fantasma', tmName: 'Shadow Ball / Phantom Force', locked: false }
+    ];
+
+    const PERFECT_EXAMPLE_TEAM = [
+      { name: 'Mega Venusaur', dex: 3, type: 'Veneno', tmName: 'Gunk Shot', locked: false },
+      { name: 'Mega Charizard Y', dex: 6, type: 'Fogo', tmName: 'Blast Burn / Flare Blitz', locked: false },
+      { name: 'Dragonite', dex: 149, type: 'Voador', tmName: 'Hurricane / Brave Bird', locked: false },
+      { name: 'Mega Glalie', dex: 362, type: 'Gelo', tmName: 'Blizzard', locked: false },
+      { name: 'Mega Lucario', dex: 448, type: 'Lutador', tmName: 'Focus Blast / Hi Jump Kick', locked: false },
+      { name: 'Mega Gengar', dex: 94, type: 'Fantasma', tmName: 'Shadow Ball / Phantom Force', locked: false }
+    ];
+
+    let team = [];
+    let pokepedia = [];
+    let activeFilter = 'all';
+    let selectedMatrixType = 'Fogo';
+    let pokepediaTargetSlot = 0;
+    let pokepediaRequiredTypes = null;
+    let newPkmSelectedTypes = new Set(['Fogo']);
+
+    function findSpeciesByName(name) {
+      if (!name) return null;
+      const clean = name.trim().toLowerCase();
+      return pokepedia.find(p => p.name.toLowerCase() === clean) || null;
+    }
+
+    function getEvolutionLine(familyName) {
+      if (!familyName) return [];
+      return pokepedia.filter(p => p.family.toLowerCase() === familyName.toLowerCase());
+    }
+
+    function getBestTmForType(typeName) {
+      const cfg = TYPES_CONFIG[typeName] || TYPES_CONFIG['Normal'];
+      return cfg.bestTm;
+    }
+
+    function getTmsForType(typeName) {
+      const cfg = TYPES_CONFIG[typeName] || TYPES_CONFIG['Normal'];
+      const list = [...cfg.tms];
+      if (!list.some(m => m.name === cfg.bestTm.name)) {
+        list.unshift(cfg.bestTm);
+      }
+      return list;
+    }
+
+    function computeMemberPower(member) {
+      const sp = findSpeciesByName(member.name);
+      const baseBonus = sp ? sp.dpsBonus : 110;
+      const tmList = getTmsForType(member.type);
+      const selectedTm = tmList.find(m => m.name === member.tmName) || cfgBest(member.type);
+      return {
+        tmName: selectedTm.name,
+        tmPower: selectedTm.power,
+        tier: selectedTm.tier,
+        totalPower: baseBonus + selectedTm.power,
+        isBestTm: selectedTm.name === getBestTmForType(member.type).name
+      };
+    }
+
+    function cfgBest(typeName) {
+      return getBestTmForType(typeName);
+    }
+
+    function loadState() {
+      try {
+        const savedTeam = localStorage.getItem(TEAM_STORAGE_KEY);
+        if (savedTeam) {
+          const parsed = JSON.parse(savedTeam);
+          if (Array.isArray(parsed) && parsed.length === 6) {
+            team = parsed.map(m => {
+              const sp = findSpeciesByName(m.name);
+              const best = getBestTmForType(m.type || 'Normal');
+              return {
+                name: m.name || 'Pokémon',
+                dex: m.dex || (sp ? sp.dex : 25),
+                type: m.type || 'Normal',
+                tmName: m.tmName || best.name,
+                locked: Boolean(m.locked)
+              };
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+      team = JSON.parse(JSON.stringify(DEFAULT_TEAM));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(team));
+      } catch (e) {}
+    }
+
+    function loadPokepedia() {
+      try {
+        const saved = localStorage.getItem(POKEPEDIA_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            pokepedia = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      pokepedia = JSON.parse(JSON.stringify(DEFAULT_POKEPEDIA));
+    }
+
+    function savePokepedia() {
+      try {
+        localStorage.setItem(POKEPEDIA_STORAGE_KEY, JSON.stringify(pokepedia));
+      } catch (e) {}
+    }
+
+    function setGamerTheme(themeKey) {
+      document.body.setAttribute('data-theme', themeKey);
+      try { localStorage.setItem(THEME_STORAGE_KEY, themeKey); } catch (e) {}
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isActive = btn.dataset.themeBtn === themeKey;
+        btn.className = isActive
+          ? 'theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition accent-btn text-white'
+          : 'theme-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white';
+      });
+    }
+
+    const ALL_720_PERMUTATIONS = (() => {
+      const res = [];
+      const arr = [0, 1, 2, 3, 4, 5];
+      function permute(l) {
+        if (l === 6) {
+          res.push([...arr]);
+          return;
+        }
+        for (let i = l; i < 6; i++) {
+          [arr[l], arr[i]] = [arr[i], arr[l]];
+          permute(l + 1);
+          [arr[l], arr[i]] = [arr[i], arr[l]];
+        }
+      }
+      permute(0);
+      return res;
+    })();
+
+    function evaluateCycle(typesArr) {
+      let validEdges = 0;
+      const edges = [];
+      for (let i = 0; i < 6; i++) {
+        const next = (i + 1) % 6;
+        const ok = canDetonate(typesArr[i], typesArr[next]);
+        if (ok) validEdges++;
+        edges.push({ from: i, to: next, fromType: typesArr[i], toType: typesArr[next], valid: ok });
+      }
+      return {
+        isValid: validEdges === 6,
+        validEdges,
+        edges,
+        usesNormal: typesArr.includes('Normal')
+      };
+    }
+
+    function runPermutationsEngine() {
+      const exactMatches = [];
+      const singleSwapSolutions = [];
+
+      const allowedPermutations = ALL_720_PERMUTATIONS.filter(perm => {
+        for (let pos = 0; pos < 6; pos++) {
+          if (team[pos].locked && perm[pos] !== pos) return false;
+        }
+        return true;
+      });
+
+      for (const perm of allowedPermutations) {
+        const types = perm.map(idx => team[idx].type);
+        const evalRes = evaluateCycle(types);
+        if (evalRes.isValid) {
+          exactMatches.push({
+            perm,
+            types,
+            swaps: [],
+            swapCount: 0,
+            usesNormal: evalRes.usesNormal
+          });
+        }
+      }
+
+      if (exactMatches.length === 0) {
+        for (const perm of allowedPermutations) {
+          for (let pos = 0; pos < 6; pos++) {
+            const memberIdx = perm[pos];
+            const originalType = team[memberIdx].type;
+
+            for (const candType of ALL_TYPES) {
+              if (candType === originalType) continue;
+              const testTypes = perm.map((mIdx, p) => (p === pos ? candType : team[mIdx].type));
+              const evalRes = evaluateCycle(testTypes);
+              if (evalRes.isValid) {
+                singleSwapSolutions.push({
+                  perm,
+                  types: testTypes,
+                  swaps: [{
+                    memberIdx,
+                    pokemonName: team[memberIdx].name || `Slot ${memberIdx + 1}`,
+                    fromType: originalType,
+                    toType: candType
+                  }],
+                  swapCount: 1,
+                  usesNormal: evalRes.usesNormal
+                });
+              }
+            }
+          }
+        }
+        singleSwapSolutions.sort((a, b) => (a.usesNormal !== b.usesNormal ? (a.usesNormal ? 1 : -1) : 0));
+      }
+
+      return { exactMatches, singleSwapSolutions };
+    }
+
+    function renderAll() {
+      const currentEval = evaluateCycle(team.map(m => m.type));
+      updateTopHud(currentEval);
+      renderHexagon(currentEval);
+      renderDpsRotation(currentEval);
+      renderTransitions(currentEval);
+      renderSlots();
+      const engineResult = runPermutationsEngine();
+      renderDiagnostics(currentEval, engineResult);
+      renderPermutationsList(engineResult);
+    }
+
+    function updateTopHud(evalResult) {
+      const pct = Math.round((evalResult.validEdges / 6) * 100);
+      const totalPower = team.reduce((acc, m) => acc + computeMemberPower(m).totalPower, 0);
+
+      const bar = document.getElementById('hud-synergy-bar');
+      const txt = document.getElementById('hud-synergy-text');
+      const rank = document.getElementById('hud-rank-badge');
+      const totalDpsEl = document.getElementById('total-dps-power');
+
+      if (bar) bar.style.width = `${pct}%`;
+      if (txt) txt.textContent = `${pct}% • ${totalPower} PWR`;
+      if (totalDpsEl) totalDpsEl.textContent = `${totalPower} PWR`;
+
+      if (rank) {
+        if (evalResult.isValid && !evalResult.usesNormal) {
+          rank.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+          rank.textContent = 'S-RANK // PURE LOOP';
+        } else if (evalResult.isValid) {
+          rank.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/50';
+          rank.textContent = 'A-RANK // LOOP';
+        } else {
+          rank.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          rank.textContent = 'BROKEN CHAIN';
+        }
+      }
+    }
+
+    function renderHexagon(evalResult) {
+      const svg = document.getElementById('hex-diagram');
+      const badge = document.getElementById('cycle-badge');
+
+      if (evalResult.isValid) {
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = `✓ Ciclo Fechado Perfeito (6/6)`;
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+        badge.textContent = `✕ Ciclo Incompleto (${evalResult.validEdges}/6)`;
+      }
+
+      const cx = 210, cy = 195, r = 132;
+      const nodes = Array.from({ length: 6 }, (_, i) => {
+        const angle = (-90 + i * 60) * (Math.PI / 180);
+        return {
+          x: cx + r * Math.cos(angle),
+          y: cy + r * Math.sin(angle),
+          member: team[i],
+          idx: i
+        };
+      });
+
+      const defsHtml = `
+        <defs>
+          <marker id="arrow-valid" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,1 L7,4 L0,7 Z" fill="#10b981" />
+          </marker>
+          <marker id="arrow-invalid" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,1 L7,4 L0,7 Z" fill="#f43f5e" />
+          </marker>
+        </defs>
+      `;
+
+      let edgesHtml = '';
+      evalResult.edges.forEach(edge => {
+        const p1 = nodes[edge.from];
+        const p2 = nodes[edge.to];
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        const x1 = p1.x + (dx / dist) * 37;
+        const y1 = p1.y + (dy / dist) * 37;
+        const x2 = p2.x - (dx / dist) * 40;
+        const y2 = p2.y - (dy / dist) * 40;
+
+        const strokeColor = edge.valid ? '#10b981' : '#f43f5e';
+        const marker = edge.valid ? 'url(#arrow-valid)' : 'url(#arrow-invalid)';
+
+        edgesHtml += `
+          <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+            stroke="${strokeColor}" stroke-width="3" marker-end="${marker}"
+            ${edge.valid ? 'class="animate-flow"' : 'stroke-dasharray="5,5" opacity="0.75"'} />
+        `;
+      });
+
+      let nodesHtml = '';
+      nodes.forEach(n => {
+        const cfg = TYPES_CONFIG[n.member.type] || TYPES_CONFIG['Normal'];
+        const shortName = (n.member.name || `Slot ${n.idx + 1}`).replace(/^Mega\s+/i, 'M-').slice(0, 11);
+        const { standard, artwork } = getSpriteUrls(n.member.dex);
+        const spriteHref = standard || artwork;
+
+        nodesHtml += `
+          <g transform="translate(${n.x.toFixed(1)}, ${n.y.toFixed(1)})">
+            <circle r="32" fill="#0f172a" stroke="${cfg.hex}" stroke-width="3" />
+            <image href="${spriteHref}" x="-18" y="-22" width="36" height="36" preserveAspectRatio="xMidYMid meet" />
+            <circle cx="-23" cy="-23" r="10" fill="${n.member.locked ? '#78350f' : '#1e293b'}" stroke="${n.member.locked ? '#f59e0b' : '#475569'}" stroke-width="1.5" />
+            <text x="-23" y="-19.5" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">${n.idx + 1}</text>
+            <rect x="-32" y="15" width="64" height="19" rx="7" fill="#0b1120" stroke="${cfg.hex}" stroke-width="1.2" />
+            <text x="0" y="24" text-anchor="middle" fill="#f8fafc" font-size="8" font-weight="700">${escapeHtml(shortName)}</text>
+            <text x="0" y="32" text-anchor="middle" fill="${cfg.hex}" font-size="7.5" font-weight="800">${cfg.emoji} ${n.member.type}</text>
+          </g>
+        `;
+      });
+
+      const centerHtml = `
+        <g transform="translate(${cx}, ${cy})">
+          <circle r="35" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />
+          <text x="0" y="-3" text-anchor="middle" fill="${evalResult.isValid ? '#34d399' : '#fb7185'}" font-size="16" font-weight="800">
+            ${evalResult.validEdges}/6
+          </text>
+          <text x="0" y="12" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700">
+            SINERGIAS
+          </text>
+        </g>
+      `;
+
+      svg.innerHTML = defsHtml + edgesHtml + centerHtml + nodesHtml;
+    }
+
+    function renderDpsRotation(evalResult) {
+      const list = document.getElementById('dps-rotation-list');
+      list.innerHTML = team.map((m, idx) => {
+        const nextIdx = (idx + 1) % 6;
+        const nextMember = team[nextIdx];
+        const edge = evalResult.edges[idx];
+        const cfg = TYPES_CONFIG[m.type] || TYPES_CONFIG['Normal'];
+        const bestTm = getBestTmForType(m.type);
+        const pwr = computeMemberPower(m);
+
+        return `
+          <div class="gamer-surface p-2.5 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderPokemonSprite(m.dex, m.name, m.type, 'w-11 h-11')}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-black text-cyan-300">#${idx + 1}→${nextIdx + 1}</span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(m.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${cfg.bg} ${cfg.text}">${cfg.emoji} ${m.type}</span>
+                </div>
+                <div class="text-[11px] text-slate-300 truncate mt-0.5">
+                  TM: <strong class="text-amber-200">${escapeHtml(pwr.tmName)}</strong>
+                  <span class="text-slate-400">(${pwr.tmPower} PWR • ${pwr.tier})</span>
+                </div>
+                <div class="text-[10px] text-slate-400 truncate">
+                  🔥 Melhor DPS: <span class="text-emerald-300 font-semibold">${escapeHtml(bestTm.name)} (${bestTm.power} PWR)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-xs font-black text-amber-300">${pwr.totalPower}</div>
+              <div class="text-[10px] font-bold ${edge.valid ? 'text-emerald-400' : 'text-rose-400'}">
+                ${edge.valid ? `Detona ${nextMember.type}` : `Quebra ${nextMember.type}`}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTransitions(evalResult) {
+      const list = document.getElementById('transitions-list');
+      list.innerHTML = evalResult.edges.map(edge => {
+        const mFrom = team[edge.from];
+        const mTo = team[edge.to];
+        const cFrom = TYPES_CONFIG[edge.fromType];
+        const cTo = TYPES_CONFIG[edge.toType];
+
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+            edge.valid
+              ? 'bg-emerald-950/30 border-emerald-500/30 text-slate-200'
+              : 'bg-rose-950/35 border-rose-500/40 text-slate-200'
+          }">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-extrabold text-slate-400 shrink-0">${edge.from + 1}→${edge.to + 1}</span>
+              <span class="truncate font-semibold" title="${escapeHtml(mFrom.name)}">${cFrom.emoji} ${edge.fromType}</span>
+              <span class="text-slate-500">➔</span>
+              <span class="truncate font-semibold" title="${escapeHtml(mTo.name)}">${cTo.emoji} ${edge.toType}</span>
+            </div>
+            ${edge.valid
+              ? '<span class="shrink-0 font-bold text-emerald-400">✓ Detona</span>'
+              : `<button onclick="searchPokemonToFixEdge(${edge.from}, ${edge.to})" class="shrink-0 px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border border-rose-500/40 text-rose-200 font-bold text-[11px] transition">✨ Corrigir</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSlots() {
+      const container = document.getElementById('slots-container');
+      container.innerHTML = team.map((member, idx) => {
+        const cfg = TYPES_CONFIG[member.type] || TYPES_CONFIG['Normal'];
+        const species = findSpeciesByName(member.name);
+        const evoLine = species ? getEvolutionLine(species.family) : [];
+        const nativeTypes = species ? species.types : [];
+        const tms = getTmsForType(member.type);
+        const bestTm = getBestTmForType(member.type);
+        const pwr = computeMemberPower(member);
+
+        return `
+          <div class="gamer-surface p-3 ${member.locked ? 'ring-1 ring-amber-400/60 border-amber-400/40' : ''} flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-6 h-6 rounded-lg accent-btn flex items-center justify-center text-xs font-black text-white">
+                  ${idx + 1}
+                </span>
+                <button
+                  onclick="openPokepediaForSlot(${idx})"
+                  class="px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 text-[11px] font-semibold transition"
+                >
+                  🧬 Poképédia
+                </button>
+              </div>
+
+              <label class="inline-flex items-center gap-1 cursor-pointer text-[11px] font-semibold px-2 py-1 rounded-lg border transition ${
+                member.locked
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+              }">
+                <input type="checkbox" ${member.locked ? 'checked' : ''} onchange="toggleLock(${idx})" class="accent-amber-500 rounded cursor-pointer" />
+                <span>${member.locked ? '🔒 Travado' : 'Travar'}</span>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              ${renderPokemonSprite(member.dex, member.name, member.type, 'w-14 h-14')}
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <div class="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value="${escapeHtml(member.name)}"
+                    placeholder="Nome do Pokémon"
+                    onchange="updateMemberName(${idx}, this.value)"
+                    class="flex-1 bg-slate-900 border border-slate-800 focus:border-cyan-400 focus:outline-none rounded-lg px-2 py-1 text-xs font-bold text-white min-w-0"
+                  />
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 shrink-0">
+                    ${pwr.totalPower} PWR
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-1.5">
+                  <select
+                    onchange="updateMemberType(${idx}, this.value)"
+                    class="${cfg.bg} ${cfg.text} border ${cfg.border} rounded-lg px-2 py-1 text-[11px] font-bold focus:outline-none cursor-pointer flex-1"
+                  >
+                    ${nativeTypes.length > 0 ? `
+                      <optgroup label="★ Skills do Pokémon" class="bg-slate-900 text-indigo-300">
+                        ${nativeTypes.map(t => `<option value="${t}" ${t === member.type ? 'selected' : ''} class="bg-slate-900 text-white">${TYPES_CONFIG[t].emoji} ${t} ★</option>`).join('')}
+                      </optgroup>
+                    ` : ''}
+                    <optgroup label="Todos os 18 Tipos" class="bg-slate-900 text-slate-400">
+                      ${ALL_TYPES.map(t => `<option value="${t}" ${t === member.type && !nativeTypes.includes(t) ? 'selected' : ''} class="bg-slate-900 text-slate-100">${TYPES_CONFIG[t].emoji} ${t}</option>`).join('')}
+                    </optgroup>
+                  </select>
+
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 shrink-0">
+                    ${species ? species.stage : 'Custom'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800/90 rounded-lg p-2 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">💿 TM / Skill</span>
+                <button
+                  onclick="equipBestDpsSlot(${idx})"
+                  class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[10px] font-bold transition"
+                >
+                  ⚡ Best DPS (${bestTm.power})
+                </button>
+              </div>
+              <select
+                onchange="updateMemberTm(${idx}, this.value)"
+                class="w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-[11px] text-slate-100 font-semibold focus:outline-none"
+              >
+                ${tms.map(tm => `
+                  <option value="${escapeHtml(tm.name)}" ${tm.name === pwr.tmName ? 'selected' : ''}>
+                    ${tm.name === bestTm.name ? '🔥 ' : ''}${tm.name} — ${tm.power} PWR (${tm.tier})
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+
+            ${evoLine.length > 1 ? `
+              <div class="pt-1.5 border-t border-slate-800/80 flex items-center gap-1 overflow-x-auto">
+                <span class="text-[10px] font-semibold text-slate-500 shrink-0">Evo:</span>
+                ${evoLine.map((evo, eIdx) => {
+                  const isActive = evo.name.toLowerCase() === member.name.toLowerCase();
+                  return `
+                    ${eIdx > 0 ? '<span class="text-slate-600 text-[10px]">→</span>' : ''}
+                    <button
+                      onclick="equipSpeciesToSlot(${idx}, '${evo.id}')"
+                      class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 border transition ${
+                        isActive
+                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }"
+                    >
+                      ${escapeHtml(evo.name.replace(/^Mega\s+/i, 'M-'))}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="pt-1 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500">
+                <span>${species ? `Skills: ${species.types.join(', ')}` : 'Personalizado'}</span>
+                <div class="flex gap-1">
+                  <button onclick="moveSlot(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30">↑</button>
+                  <button onclick="moveSlot(${idx}, 1)" ${idx === 5 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30">↓</button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDiagnostics(currentEval, engineResult) {
+      const panel = document.getElementById('diagnostic-panel');
+      const { exactMatches, singleSwapSolutions } = engineResult;
+
+      if (currentEval.isValid) {
+        panel.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-lg shrink-0">🏆</div>
+            <div>
+              <h4 class="text-sm font-bold text-emerald-300">Ciclo Fechado 100% Ativo!</h4>
+              <p class="text-xs text-slate-300 mt-1">
+                Todos os 6 Pokémon estão detonando em cadeia fechada (1→2→3→4→5→6→1).
+                ${!currentEval.usesNormal ? '<span class="text-emerald-400 font-semibold">Combo Elemental Puro.</span>' : '<span class="text-amber-300">Usa Normal como coringa.</span>'}
+              </p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (exactMatches.length > 0) {
+        const bestMatch = exactMatches.find(m => !m.usesNormal) || exactMatches[0];
+        const chainPreview = bestMatch.perm.map(idx => `${team[idx].name || 'Slot ' + (idx + 1)} (${team[idx].type})`).join(' ➔ ');
+        panel.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 text-lg shrink-0">💡</div>
+              <div>
+                <h4 class="text-sm font-bold text-amber-300">Ordem Válida Encontrada (${exactMatches.length})</h4>
+                <p class="text-xs text-slate-300 mt-0.5">É possível fechar o ciclo apenas reordenando o time.</p>
+              </div>
+            </div>
+            <div class="text-[11px] font-mono bg-slate-950 p-2 rounded-lg border border-slate-800 text-slate-300">${escapeHtml(chainPreview)} ➔ (1º)</div>
+            <button onclick='applySolution(${JSON.stringify(bestMatch)})' class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+              Aplicar Ordem Agora
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (singleSwapSolutions.length > 0) {
+        const bestSwap = singleSwapSolutions[0];
+        const swap = bestSwap.swaps[0];
+        panel.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300 text-lg shrink-0">🛠️</div>
+              <div>
+                <h4 class="text-sm font-bold text-indigo-300">Diagnóstico: Troca Única Sugerida</h4>
+                <p class="text-xs text-slate-300 mt-1">
+                  Troque <strong class="text-white">${escapeHtml(swap.pokemonName)}</strong> de
+                  <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold">${TYPES_CONFIG[swap.fromType].emoji} ${swap.fromType}</span>
+                  para
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">${TYPES_CONFIG[swap.toType].emoji} ${swap.toType}</span>.
+                </p>
+              </div>
+            </div>
+            <button onclick='applySolution(${JSON.stringify(bestSwap)})' class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">
+              Aplicar Sugestão
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const firstBroken = currentEval.edges.find(e => !e.valid);
+      panel.innerHTML = `
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 text-lg shrink-0">⚠️</div>
+            <div>
+              <h4 class="text-sm font-bold text-rose-300">Sem Ciclo com Posições Travadas</h4>
+              <p class="text-xs text-slate-400 mt-1">Destrave algum slot ou substitua um Pokémon da quebra.</p>
+            </div>
+          </div>
+          ${firstBroken ? `<button onclick="searchPokemonToFixEdge(${firstBroken.from}, ${firstBroken.to})" class="shrink-0 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">✨ Corrigir</button>` : ''}
+        </div>
+      `;
+    }
+
+    function renderPermutationsList(engineResult) {
+      const container = document.getElementById('permutations-results');
+      const countBadge = document.getElementById('valid-count-badge');
+
+      let listToRender = [];
+      if (activeFilter === 'minSwaps') {
+        listToRender = engineResult.singleSwapSolutions;
+      } else {
+        listToRender = [...engineResult.exactMatches];
+        if (activeFilter === 'pure') listToRender = listToRender.filter(item => !item.usesNormal);
+        else if (activeFilter === 'withNormal') listToRender = listToRender.filter(item => item.usesNormal);
+      }
+
+      countBadge.textContent = `${engineResult.exactMatches.length} exatos • ${listToRender.length} exibidos`;
+
+      if (listToRender.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs border border-dashed border-slate-800 rounded-xl">Nenhuma permutação encontrada para este filtro.</div>`;
+        return;
+      }
+
+      container.innerHTML = listToRender.slice(0, 60).map((sol, idx) => {
+        const chainHtml = sol.perm.map((memberIdx, pos) => {
+          const t = sol.types[pos];
+          const cfg = TYPES_CONFIG[t];
+          const m = team[memberIdx];
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cfg.bg} ${cfg.text} ${cfg.border}">
+              ${renderPokemonSprite(m.dex, m.name, t, 'w-4 h-4')}
+              ${escapeHtml(m.name.replace(/^Mega\s+/i, 'M-'))} (${t})
+            </span>
+          `;
+        }).join('<span class="text-slate-600 text-xs">➔</span>');
+
+        return `
+          <div class="gamer-surface p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+                ${sol.swapCount === 0
+                  ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Ciclo Exato</span>'
+                  : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Troca ${sol.swaps[0].pokemonName} → ${sol.swaps[0].toType}</span>`
+                }
+                ${!sol.usesNormal ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300">Puro Elemental</span>' : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1">${chainHtml}</div>
+            </div>
+            <button onclick='applySolution(${JSON.stringify(sol)})' class="shrink-0 px-3 py-1.5 rounded-lg accent-btn text-white text-xs font-bold transition">
+              Aplicar Ordem
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMemberName(idx, val) {
+      team[idx].name = val;
+      const found = findSpeciesByName(val);
+      if (found) {
+        team[idx].dex = found.dex;
+        if (!found.types.includes(team[idx].type)) {
+          team[idx].type = found.types[0];
+        }
+      }
+      team[idx].tmName = getBestTmForType(team[idx].type).name;
+      saveState();
+      renderAll();
+    }
+
+    function updateMemberType(idx, newType) {
+      team[idx].type = newType;
+      team[idx].tmName = getBestTmForType(newType).name;
+      saveState();
+      renderAll();
+    }
+
+    function updateMemberTm(idx, tmName) {
+      team[idx].tmName = tmName;
+      saveState();
+      renderAll();
+    }
+
+    function equipBestDpsSlot(idx) {
+      const best = getBestTmForType(team[idx].type);
+      team[idx].tmName = best.name;
+      saveState();
+      renderAll();
+      showToast(`Best DPS (${best.name} • ${best.power} PWR) equipado no Slot ${idx + 1}!`);
+    }
+
+    function equipBestDpsAll() {
+      team.forEach(m => {
+        m.tmName = getBestTmForType(m.type).name;
+      });
+      saveState();
+      renderAll();
+      showToast('Melhores TMs de Maior Dano (Best DPS) equipadas em todos os 6 slots!');
+    }
+
+    function toggleLock(idx) {
+      team[idx].locked = !team[idx].locked;
+      saveState();
+      renderAll();
+    }
+
+    function moveSlot(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= 6) return;
+      [team[idx], team[target]] = [team[target], team[idx]];
+      saveState();
+      renderAll();
+    }
+
+    function setFilter(filterName) {
+      activeFilter = filterName;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.className = btn.dataset.filter === filterName
+          ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
+          : 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+      });
+      renderPermutationsList(runPermutationsEngine());
+    }
+
+    function applySolution(sol) {
+      team = sol.perm.map((memberIdx, pos) => {
+        const m = team[memberIdx];
+        const newType = sol.types[pos];
+        return {
+          name: m.name,
+          dex: m.dex,
+          type: newType,
+          tmName: newType === m.type ? m.tmName : getBestTmForType(newType).name,
+          locked: m.locked
+        };
+      });
+      saveState();
+      renderAll();
+      showToast(sol.swapCount > 0 ? 'Sugestão de troca e ordem aplicadas!' : 'Ordem do combo aplicada!');
+    }
+
+    function loadExampleTeam() {
+      team = JSON.parse(JSON.stringify(PERFECT_EXAMPLE_TEAM));
+      saveState();
+      renderAll();
+      showToast('Exemplo de ciclo perfeito (6/6) com Megas carregado!');
+    }
+
+    function resetTeam() {
+      team = JSON.parse(JSON.stringify(DEFAULT_TEAM));
+      saveState();
+      renderAll();
+      showToast('Time resetado para a escalação inicial.');
+    }
+
+    function openPokepediaModal() {
+      populatePokepediaTypeFilter();
+      renderNewPkmTypesPicker();
+      switchPokepediaTab('browse');
+      renderPokepediaList();
+      document.getElementById('pokepedia-modal').classList.remove('hidden');
+    }
+
+    function openPokepediaForSlot(slotIdx) {
+      pokepediaTargetSlot = slotIdx;
+      pokepediaRequiredTypes = null;
+      document.getElementById('pokepedia-slot-target').value = String(slotIdx);
+      openPokepediaModal();
+    }
+
+    function searchPokemonToFixEdge(fromIdx, toIdx) {
+      const markType = team[fromIdx].type;
+      const neededTypes = getDetonatorsFor(markType, true);
+      pokepediaTargetSlot = toIdx;
+      pokepediaRequiredTypes = neededTypes;
+      document.getElementById('pokepedia-slot-target').value = String(toIdx);
+      openPokepediaModal();
+    }
+
+    function clearPokepediaTarget() {
+      pokepediaRequiredTypes = null;
+      renderPokepediaList();
+    }
+
+    function setPokepediaSlotTarget(val) {
+      pokepediaTargetSlot = parseInt(val, 10) || 0;
+      renderPokepediaList();
+    }
+
+    function closePokepediaModal() {
+      document.getElementById('pokepedia-modal').classList.add('hidden');
+      pokepediaRequiredTypes = null;
+    }
+
+    function switchPokepediaTab(tab) {
+      const browseDiv = document.getElementById('pokepedia-tab-browse');
+      const addDiv = document.getElementById('pokepedia-tab-add');
+      const btnBrowse = document.getElementById('tab-btn-browse');
+      const btnAdd = document.getElementById('tab-btn-add');
+
+      if (tab === 'browse') {
+        browseDiv.classList.remove('hidden');
+        addDiv.classList.add('hidden');
+        btnBrowse.className = 'px-3 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition';
+        btnAdd.className = 'px-3 py-1 rounded-lg font-semibold text-slate-400 hover:text-white transition';
+      } else {
+        browseDiv.classList.add('hidden');
+        addDiv.classList.remove('hidden');
+        btnAdd.className = 'px-3 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition';
+        btnBrowse.className = 'px-3 py-1 rounded-lg font-semibold text-slate-400 hover:text-white transition';
+      }
+    }
+
+    function populatePokepediaTypeFilter() {
+      const sel = document.getElementById('pokepedia-type-filter');
+      if (sel.options.length > 1) return;
+      ALL_TYPES.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = `${TYPES_CONFIG[t].emoji} ${t}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderPokepediaList() {
+      const query = (document.getElementById('pokepedia-search').value || '').trim().toLowerCase();
+      const stageFilter = document.getElementById('pokepedia-stage-filter').value;
+      const typeFilter = document.getElementById('pokepedia-type-filter').value;
+      const grid = document.getElementById('pokepedia-grid');
+      const countBadge = document.getElementById('pokepedia-count-badge');
+      const banner = document.getElementById('pokepedia-target-banner');
+      const bannerText = document.getElementById('pokepedia-target-text');
+
+      if (pokepediaRequiredTypes && pokepediaRequiredTypes.length > 0) {
+        banner.classList.remove('hidden');
+        const prevSlot = (pokepediaTargetSlot + 5) % 6;
+        bannerText.innerHTML = `✨ Exibindo Pokémon para o <strong>Slot ${pokepediaTargetSlot + 1}</strong> capazes de detonar <strong>${team[prevSlot].type}</strong> (${team[prevSlot].name}): <span class="text-emerald-300 font-bold">${pokepediaRequiredTypes.join(', ')}</span>`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      const filtered = pokepedia.filter(p => {
+        if (query && !p.name.toLowerCase().includes(query) && !p.family.toLowerCase().includes(query)) return false;
+        if (stageFilter !== 'ALL' && p.stage !== stageFilter) return false;
+        if (typeFilter !== 'ALL' && !p.types.includes(typeFilter)) return false;
+        if (pokepediaRequiredTypes && !p.types.some(t => pokepediaRequiredTypes.includes(t))) return false;
+        return true;
+      });
+
+      countBadge.textContent = `${filtered.length} de ${pokepedia.length} espécies`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">Nenhum Pokémon encontrado.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const preferredType = pokepediaRequiredTypes
+          ? (p.types.find(t => pokepediaRequiredTypes.includes(t)) || p.types[0])
+          : p.types[0];
+        const bestTm = getBestTmForType(preferredType);
+
+        return `
+          <div class="gamer-surface p-3 flex flex-col justify-between gap-2.5">
+            <div class="flex items-start gap-2.5">
+              ${renderPokemonSprite(p.dex, p.name, preferredType, 'w-14 h-14')}
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(p.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 shrink-0">${p.dpsBonus || 120} DPS</span>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(p.stage)} • Linha: ${escapeHtml(p.family)}</div>
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  ${p.types.map(t => {
+                    const cfg = TYPES_CONFIG[t] || TYPES_CONFIG['Normal'];
+                    return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border ${cfg.bg} ${cfg.text} ${cfg.border}">${cfg.emoji} ${t}</span>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <span class="text-[10px] text-slate-400 truncate">🔥 ${escapeHtml(bestTm.name)} (${bestTm.power})</span>
+              <button
+                onclick="equipSpeciesToSlot(${pokepediaTargetSlot}, '${p.id}', '${preferredType}', true)"
+                class="px-2.5 py-1 rounded-lg accent-btn text-white text-[11px] font-bold transition shrink-0"
+              >
+                Equipar Slot ${pokepediaTargetSlot + 1}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function equipSpeciesToSlot(slotIdx, speciesId, forcedType = null, closeAfter = false) {
+      const species = pokepedia.find(p => p.id === speciesId);
+      if (!species) return;
+      team[slotIdx].name = species.name;
+      team[slotIdx].dex = species.dex || 25;
+      if (forcedType && species.types.includes(forcedType)) {
+        team[slotIdx].type = forcedType;
+      } else if (!species.types.includes(team[slotIdx].type)) {
+        team[slotIdx].type = species.types[0];
+      }
+      team[slotIdx].tmName = getBestTmForType(team[slotIdx].type).name;
+      saveState();
+      renderAll();
+      if (closeAfter) {
+        closePokepediaModal();
+        showToast(`${species.name} (${team[slotIdx].type}) equipado no Slot ${slotIdx + 1}!`);
+      } else {
+        showToast(`Evolução alterada para ${species.name}!`);
+      }
+    }
+
+    function renderNewPkmTypesPicker() {
+      const picker = document.getElementById('new-pkm-types-picker');
+      picker.innerHTML = ALL_TYPES.map(t => {
+        const cfg = TYPES_CONFIG[t];
+        const active = newPkmSelectedTypes.has(t);
+        return `
+          <button
+            type="button"
+            onclick="toggleNewPkmType('${t}')"
+            class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${
+              active ? `${cfg.bg} ${cfg.text} ${cfg.border}` : 'bg-slate-900 border-slate-800 text-slate-500'
+            }"
+          >
+            ${cfg.emoji} ${t}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleNewPkmType(t) {
+      if (newPkmSelectedTypes.has(t)) {
+        if (newPkmSelectedTypes.size > 1) newPkmSelectedTypes.delete(t);
+      } else {
+        newPkmSelectedTypes.add(t);
+      }
+      renderNewPkmTypesPicker();
+    }
+
+    function addCustomPokemon() {
+      const name = document.getElementById('new-pkm-name').value.trim();
+      const dex = parseInt(document.getElementById('new-pkm-dex').value, 10) || 25;
+      const stage = document.getElementById('new-pkm-stage').value;
+      const family = document.getElementById('new-pkm-family').value.trim() || name;
+      const evolvesTo = document.getElementById('new-pkm-evolvesTo').value.trim();
+
+      if (!name) {
+        showToast('Informe o nome do Pokémon.', 'error');
+        return;
+      }
+
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString().slice(-4);
+      pokepedia.unshift({
+        id,
+        dex,
+        name,
+        stage,
+        family,
+        evolvesTo: evolvesTo === '-' ? '' : evolvesTo,
+        types: Array.from(newPkmSelectedTypes),
+        dpsBonus: stage === 'Lendário' ? 160 : (name.toLowerCase().includes('mega') ? 150 : 125)
+      });
+
+      savePokepedia();
+      document.getElementById('new-pkm-name').value = '';
+      switchPokepediaTab('browse');
+      renderPokepediaList();
+      showToast(`${name} adicionado à Poképédia!`);
+    }
+
+    function importBulkPokepedia() {
+      const raw = document.getElementById('bulk-import-input').value.trim();
+      if (!raw) {
+        showToast('Cole uma lista ou JSON para importar.', 'error');
+        return;
+      }
+
+      let importedCount = 0;
+      try {
+        if (raw.startsWith('[')) {
+          const arr = JSON.parse(raw);
+          arr.forEach(item => {
+            if (item && item.name && Array.isArray(item.types)) {
+              const validTypes = item.types.filter(t => ALL_TYPES.includes(t));
+              if (validTypes.length > 0) {
+                pokepedia.unshift({
+                  id: item.id || (item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.random().toString(36).slice(2, 6)),
+                  dex: parseInt(item.dex, 10) || 25,
+                  name: String(item.name).trim(),
+                  stage: item.stage || 'Final/Mega',
+                  family: item.family || String(item.name).trim(),
+                  evolvesTo: item.evolvesTo || '',
+                  types: validTypes,
+                  dpsBonus: parseInt(item.dpsBonus, 10) || 135
+                });
+                importedCount++;
+              }
+            }
+          });
+        } else {
+          raw.split('
+').map(l => l.trim()).filter(Boolean).forEach(line => {
+            const parts = line.split('|').map(p => p.trim());
+            if (parts.length >= 4) {
+              const [name, dexStr, stage, typesStr, family] = parts;
+              const validTypes = typesStr.split(',').map(t => t.trim()).filter(t => ALL_TYPES.includes(t));
+              if (name && validTypes.length > 0) {
+                pokepedia.unshift({
+                  id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.random().toString(36).slice(2, 6),
+                  dex: parseInt(dexStr, 10) || 25,
+                  name,
+                  stage: stage || 'Final/Mega',
+                  family: family || name,
+                  evolvesTo: '',
+                  types: validTypes,
+                  dpsBonus: 135
+                });
+                importedCount++;
+              }
+            }
+          });
+        }
+
+        if (importedCount > 0) {
+          savePokepedia();
+          document.getElementById('bulk-import-input').value = '';
+          switchPokepediaTab('browse');
+          renderPokepediaList();
+          showToast(`${importedCount} Pokémon importados!`);
+        } else {
+          showToast('Nenhum registro válido encontrado.', 'error');
+        }
+      } catch (e) {
+        showToast('Erro ao importar dados.', 'error');
+      }
+    }
+
+    function exportPokepediaJson() {
+      copyTextToClipboard(JSON.stringify(pokepedia, null, 2), 'JSON da Poképédia copiado!');
+    }
+
+    function resetPokepediaDefault() {
+      pokepedia = JSON.parse(JSON.stringify(DEFAULT_POKEPEDIA));
+      savePokepedia();
+      renderPokepediaList();
+      showToast('Base da Poképédia restaurada!');
+    }
+
+    function openTypeMatrixModal() {
+      renderMatrixModal();
+      document.getElementById('matrix-modal').classList.remove('hidden');
+    }
+
+    function closeTypeMatrixModal() {
+      document.getElementById('matrix-modal').classList.add('hidden');
+    }
+
+    function inspectMatrixType(typeName) {
+      selectedMatrixType = typeName;
+      renderMatrixModal();
+    }
+
+    function renderMatrixModal() {
+      const inspector = document.getElementById('matrix-inspector');
+      const grid = document.getElementById('matrix-grid');
+      const cfg = TYPES_CONFIG[selectedMatrixType];
+
+      const detonatesList = selectedMatrixType === 'Normal' ? ['Todos os 18 tipos (Coringa)'] : cfg.detonates;
+      const detonatedByList = selectedMatrixType === 'Normal' ? ['Todos os 18 tipos (Coringa)'] : getDetonatorsFor(selectedMatrixType, false);
+
+      inspector.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">${cfg.emoji}</span>
+          <div>
+            <div class="text-sm font-bold ${cfg.text}">${selectedMatrixType}</div>
+            <div class="text-[11px] text-slate-400">Best TM: ${cfg.bestTm.name} (${cfg.bestTm.power} PWR)</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-4 text-xs">
+          <div>
+            <span class="text-slate-400 block text-[11px]">Detona marcas de:</span>
+            <span class="font-semibold text-emerald-300">${detonatesList.join(', ')}</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[11px]">Marca detonada por:</span>
+            <span class="font-semibold text-indigo-300">${detonatedByList.join(', ')} (+ Normal)</span>
+          </div>
+        </div>
+      `;
+
+      grid.innerHTML = ALL_TYPES.map(t => {
+        const itemCfg = TYPES_CONFIG[t];
+        const isSelected = t === selectedMatrixType;
+        return `
+          <div
+            onclick="inspectMatrixType('${t}')"
+            class="cursor-pointer p-3 rounded-xl border transition ${
+              isSelected ? `bg-slate-800 ${itemCfg.border} ring-1 ring-cyan-400` : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+            }"
+          >
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-bold text-xs ${itemCfg.text}">${itemCfg.emoji} ${t}</span>
+              <span class="text-[10px] text-amber-300 font-bold">🔥 ${itemCfg.bestTm.power} PWR</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${itemCfg.detonates.map(target => {
+                const tCfg = TYPES_CONFIG[target];
+                return `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 border border-slate-800 text-slate-200">${tCfg ? tCfg.emoji : '⭐'} ${target}</span>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyFormattedCombo() {
+      const currentEval = evaluateCycle(team.map(m => m.type));
+      const totalPower = team.reduce((acc, m) => acc + computeMemberPower(m).totalPower, 0);
+      const lines = [
+        `⚔️ *IDLE POKEMOON — COMBO 6 POKÉMON* (${currentEval.isValid ? '✅ 6/6 FECHADO' : `⚠️ ${currentEval.validEdges}/6`} • ${totalPower} PWR)`,
+        ''
+      ];
+
+      team.forEach((m, i) => {
+        const nextIdx = (i + 1) % 6;
+        const ok = canDetonate(m.type, team[nextIdx].type);
+        const cfg = TYPES_CONFIG[m.type];
+        const pwr = computeMemberPower(m);
+        lines.push(`${i + 1}. ${cfg.emoji} *${m.name}* [${m.type}] • TM: _${pwr.tmName}_ (${pwr.tmPower} PWR) ${ok ? '➔ ✅' : '➔ ❌'}`);
+      });
+
+      copyTextToClipboard(lines.join('
+'), 'Combo e TMs copiados para Discord/WhatsApp!');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Falha ao copiar automaticamente.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-msg');
+      text.textContent = msg;
+      icon.textContent = type === 'error' ? '⚠' : '✓';
+      icon.className = type === 'error' ? 'text-rose-400 text-lg' : 'text-emerald-400 text-lg';
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setupPWA() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#070b14"/><polygon points="256,64 422,160 422,352 256,448 90,352 90,160" fill="none" stroke="#06b6d4" stroke-width="28"/><circle cx="256" cy="256" r="56" fill="#10b981"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        const manifest = {
+          name: 'Idle Pokemoon — Tactical Combo Engine',
+          short_name: 'Combos PKM',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#070b14',
+          theme_color: '#070b14',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+          const swCode = `
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+            self.addEventListener('fetch', e => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+        }
+
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          const btn = document.getElementById('btn-install-pwa');
+          btn.classList.remove('hidden');
+          btn.onclick = async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            btn.classList.add('hidden');
+          };
+        });
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      let savedTheme = 'cyber';
+      try { savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'cyber'; } catch (e) {}
+      setGamerTheme(savedTheme);
+      loadPokepedia();
+      loadState();
+      renderAll();
+      setupPWA();
+    });
+  </script>
+</body>
+</html>
